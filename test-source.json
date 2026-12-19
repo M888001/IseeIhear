@@ -1,0 +1,19 @@
+{
+  "code": 1,
+  "msg": "ok",
+  "data": [
+    {
+      "vod_id": "test-1",
+      "vod_name": "测试影片：合法数据源",
+      "vod_pic": "data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='560'%3E%3Crect width='100%25' height='100%25' fill='%232563eb'/%3E%3Ctext x='50%25' y='50%25' fill='white' font-size='34' text-anchor='middle'%3E%E6%B5%8B%E6%B3%95%E6%B5%8B%E7%89%87%3C/text%3E%3C/svg%3E",
+      "vod_remarks": "高清",
+      "vod_year": "2026",
+      "vod_area": "本地测试",
+      "vod_actor": "测试演员",
+      "vod_director": "测试导演",
+      "vod_content": "这是用于验证 JSON 解析、线路和剧集展示的本地合法测试数据。",
+      "vod_play_from": "主线路$$$备用线路",
+      "vod_play_url": "第1集$https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4#第2集$https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4$$$第1集$https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4"
+    }
+  ]
+}

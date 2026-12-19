@@ -1,0 +1,214 @@
+# 影视学习库 PWA
+
+这是一个用于学习的合法影视网页原型，包含 PWA 安装、移动端导航、播放进度、收藏、历史、自定义合法数据源、本地 JSON 导入、直播源管理和短剧分类等功能。
+
+## 已实现功能
+
+- 移动端首页、分类筛选、搜索、推荐网格、榜单和续播条。
+- 播放页、恢复播放进度、收藏、观看历史、清空历史。
+- 自定义 JSON 数据源：
+  - 添加、编辑、删除、刷新、分组、启停和测试连接。
+  - 长按复制接口地址、左滑删除。
+  - 支持自定义列表路径、字段名、分页参数和分页上限。
+  - 支持本地 JSON 文件导入、替换原源、重新导入同一文件。
+  - 支持常见 `vod_play_from` / `vod_play_url` 的 `$$$` 多线路格式。
+  - 失败时区分超时、HTTP 状态、JSON 解析、列表路径、混合内容、离线和 CORS 等问题。
+  - 失败源会显示“!”诊断按钮，可复制地址、页面协议、网络状态、错误信息和排查建议。
+- 直播频道添加、编辑、删除和播放。
+- 短剧分类页、个人统计、搜索历史、主题切换、备份导出与恢复。
+- PWA manifest、图标、Service Worker 离线缓存。
+- Android Chrome 可安装到桌面；iOS Safari 可通过“添加到主屏幕”使用。
+
+## 安卓底部按钮修复
+
+底部导航已改为固定安全区布局，并通过事件委托兼容按钮内 SVG、文字和触控区域：
+
+1. 底部栏使用 `position:fixed`、`bottom:0`、`max-width:580px` 和 `env(safe-area-inset-bottom)`。
+2. 每个导航按钮保留独立触控区域，内部图标和文字不会拦截点击。
+3. 全局点击事件通过 `closest('[data-action],[data-route]')` 识别按钮。
+4. 播放页、弹层、遮罩、续播条和 Toast 均为底部导航预留空间。
+5. Service Worker 对导航请求采用网络优先策略，避免更新后仍命中旧页面缓存。
+
+如果真机仍然点不动，优先检查：是否有浏览器扩展、悬浮球、透明遮罩、旧缓存页面，以及是否通过 `file://` 直接打开。
+
+## 手机测试方法
+
+### 方式一：同一 Wi-Fi 局域网测试
+
+在项目目录执行：
+
+```bash
+python3 -m http.server 8080
+```
+
+电脑查看局域网 IP，例如 `192.168.1.10`，手机访问：
+
+```text
+http://192.168.1.10:8080/
+```
+
+Android Chrome 通常可以安装 PWA；iOS Safari 可以打开页面，但 Service Worker、离线缓存和部分安装能力在局域网 HTTP 下可能受限。
+
+### 方式二：部署到 HTTPS
+
+PWA 的 Service Worker、离线缓存和完整安装能力建议在 HTTPS 域名下使用。可以部署到 GitHub Pages、Cloudflare Pages、Netlify、Vercel 或自己的 HTTPS 服务器。
+
+### iPhone 安装
+
+1. 使用 Safari 打开 HTTPS 地址。
+2. 点击底部分享按钮。
+3. 选择“添加到主屏幕”。
+4. 从主屏幕图标进入，而不是在 Safari 标签页中使用。
+
+注意：iPhone 不能用 Chrome 完成完整的“添加到主屏幕”，需要使用 Safari。
+
+## 数据源显示 `Failed to fetch` 怎么办
+
+`Failed to fetch` 通常不是影片字段解析错误，而是浏览器没有成功读取远程地址。按以下顺序排查：
+
+1. **先在手机浏览器直接打开接口 URL**
+   - 如果浏览器也打不开：地址错误、服务器不可达、网络拦截或证书问题。
+   - 如果浏览器能打开，但应用失败：大概率是 CORS 跨域限制、HTTPS 混合内容或浏览器拦截。
+
+2. **检查协议**
+   - 页面是 HTTPS 时，不能直接请求 `http://` 接口；请改用 HTTPS 地址。
+   - 页面是 `http://` 局域网地址时，部分浏览器对证书和混合内容的策略不同。
+
+3. **检查接口响应**
+   - 响应必须是 JSON，不能是登录页、HTML 错误页、验证码页或被网关拦截的页面。
+   - 接口需要返回允许浏览器读取的 CORS 响应头，例如 `Access-Control-Allow-Origin`。
+
+4. **检查字段映射**
+   - 如果请求成功但提示“没有可识别的影片”，再检查列表路径、标题字段、视频字段、分集格式和线路格式。
+   - 常见苹果 CMS 风格数据可直接使用 `vod_play_from`、`vod_play_url`，应用会尝试按 `$$$` 拆分线路、按 `#` 拆分剧集、按 `$` 拆分名称和地址。
+
+5. **自托管合法代理**
+   - 只有在你拥有或已获得授权、且能控制服务端时，才建议部署自己的代理。
+   - 不要使用来路不明的公共代理，也不要用代理绕过版权保护、登录鉴权或网站访问控制。
+
+一个最小 Node.js 20+ 学习代理示例如下，仅允许访问你自己配置的主机：
+
+```js
+// proxy-example.mjs
+import { createServer } from 'node:http';
+
+const ALLOWED_HOSTS = new Set(['example.com', 'api.example.com']);
+const PORT = 8787;
+
+createServer(async (req, res) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204);
+    return res.end();
+  }
+
+  const url = new URL(req.url, `http://${req.headers.host}`);
+  const target = url.searchParams.get('url');
+  let targetUrl;
+  try {
+    targetUrl = new URL(target || '');
+  } catch {
+    res.writeHead(400);
+    return res.end('invalid url');
+  }
+
+  if (!['http:', 'https:'].includes(targetUrl.protocol) || !ALLOWED_HOSTS.has(targetUrl.host)) {
+    res.writeHead(403);
+    return res.end('host not allowed');
+  }
+
+  try {
+    const upstream = await fetch(targetUrl, { headers: { Accept: 'application/json' } });
+    const body = await upstream.text();
+    res.writeHead(upstream.status, {
+      'Content-Type': upstream.headers.get('content-type') || 'application/json'
+    });
+    res.end(body);
+  } catch (error) {
+    res.writeHead(502);
+    res.end(`proxy error: ${error.message}`);
+  }
+}).listen(PORT, () => console.log(`proxy listening on http://localhost:${PORT}`));
+```
+
+应用中的接口地址可填写为：
+
+```text
+https://你的代理域名/?url=https%3A%2F%2Fexample.com%2Flist.json
+```
+
+代理服务应只转发你自己的合法数据源，并建议增加鉴权、速率限制、日志脱敏和 HTTPS 部署。
+
+## 合法 JSON 数据源结构
+
+```json
+{
+  "data": [
+    {
+      "id": "1",
+      "title": "你的合法影片",
+      "videoUrl": "https://你的授权视频地址.mp4",
+      "cover": "https://你的封面地址.jpg",
+      "desc": "简介",
+      "year": 2026,
+      "type": "电影",
+      "rating": 8.0
+    }
+  ]
+}
+```
+
+如果你的接口字段不同，可在“仓库管理 → 添加”中修改：
+
+- 列表路径：`data`
+- 标题字段：`title`
+- 视频字段：`videoUrl`
+- 封面字段：`cover`
+- 类型字段：`type`
+- 年份字段：`year`
+- 评分字段：`rating`
+- 简介字段：`desc`
+- 分集字段：`episodes`
+- 线路字段：`lines`
+
+接口需要允许跨域访问，或由你自己的服务端反向代理。
+
+## 合规边界
+
+本项目不内置、不提供、不解析任何盗版影视站点、资源库、网盘资源、解析接口或绕过版权保护的播放线路。请只导入你拥有版权、已获得授权、公开测试或允许自行播放的视频地址。
+
+截图中的第三方站点名称、线路名称和资源地址没有被内置为默认数据源。
+
+## GitHub Pages 部署
+
+完整操作见 [DEPLOY.md](./DEPLOY.md)。简要流程：
+
+1. 新建仓库，将 `index.html`、`sw.js`、`manifest.webmanifest`、`icons/`、`.nojekyll` 等文件放在仓库根目录。
+2. 进入 `Settings → Pages`，选择 `Deploy from a branch`、`main`、`/root`。
+3. 使用 `https://用户名.github.io/仓库名/` 访问。
+4. 安卓用 Chrome/Edge 安装，iPhone 用 Safari“添加到主屏幕”。
+5. 测试完成后可关闭 Pages 或删除仓库。
+
+注意：GitHub Free 的 Pages 通常要求仓库为 Public；Private 仓库发布 Pages 需要 GitHub Pro、Team、Enterprise Cloud 或 Enterprise Server 等付费方案。即使仓库是 Private，Pages 网页通常仍公开可访问；真正的页面访问控制需要企业级方案。不要在前端代码中放置密钥、Token、密码、私钥、备份或数据库。
+
+## 文件结构
+
+```text
+legal-video-pwa/
+├── index.html
+├── manifest.webmanifest
+├── sw.js
+├── README.md
+├── DEPLOY.md
+├── .nojekyll
+├── .gitignore
+├── .gitattributes
+├── robots.txt
+├── proxy-example.mjs
+├── test-source.json
+└── icons/
+    ├── icon.svg
+    ├── icon-192.png
+    ├── icon-512.png
+    └── icon-maskable-512.png
+```

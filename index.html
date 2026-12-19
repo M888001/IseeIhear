@@ -1,0 +1,2539 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0e14" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="影视学习库" />
+  <meta name="description" content="合法影视库、直播与收藏学习原型，支持 PWA 安装、离线缓存、JSON 数据源和本地进度。" />
+  <meta name="robots" content="noindex,nofollow" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; media-src 'self' https: blob:; connect-src 'self' https:; font-src 'self' data:; worker-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; frame-src 'none';" />
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <title>影视鉴赏</title>
+  <style>
+    :root{
+      --bg:#0b0e14;
+      --bg-soft:#0f1420;
+      --surface:#141b2a;
+      --surface-2:#1d273a;
+      --surface-3:#26324a;
+      --line:rgba(255,255,255,.08);
+      --line-strong:rgba(255,255,255,.14);
+      --text:#f4f7ff;
+      --muted:#98a3b8;
+      --faint:#6b7589;
+      --primary:#5b8cff;
+      --primary-2:#8b5cf6;
+      --primary-soft:rgba(91,140,255,.15);
+      --success:#34d399;
+      --warning:#fbbf24;
+      --danger:#fb7185;
+      --radius:18px;
+      --radius-sm:12px;
+      --shadow:0 18px 48px rgba(0,0,0,.35);
+      --tab-h:calc(64px + env(safe-area-inset-bottom));
+      --safe-b:env(safe-area-inset-bottom);
+      --safe-t:env(safe-area-inset-top);
+    }
+    html[data-theme="light"]{
+      --bg:#f3f5fb;
+      --bg-soft:#eaf0f9;
+      --surface:#ffffff;
+      --surface-2:#f1f5fb;
+      --surface-3:#e3eaf6;
+      --line:rgba(15,23,42,.09);
+      --line-strong:rgba(15,23,42,.16);
+      --text:#111827;
+      --muted:#64748b;
+      --faint:#94a3b8;
+      --primary:#3767e8;
+      --primary-2:#7652e8;
+      --primary-soft:rgba(55,103,232,.12);
+      --shadow:0 18px 42px rgba(30,41,59,.12);
+    }
+    *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+    html,body{margin:0;padding:0;min-height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;font-size:15px;line-height:1.55;overscroll-behavior-y:none}
+    body{padding-bottom:var(--tab-h)}
+    button,input,select,textarea{font:inherit;color:inherit}
+    button{border:0;background:none;cursor:pointer;touch-action:manipulation}
+    a{color:var(--primary);text-decoration:none}
+    img{display:block;max-width:100%}
+    .app{width:100%;max-width:580px;margin:0 auto;min-height:100vh;position:relative;background:linear-gradient(180deg,var(--bg-soft),var(--bg) 260px);box-shadow:0 0 80px rgba(0,0,0,.22)}
+    .topbar{position:sticky;top:0;z-index:80;padding:calc(10px + var(--safe-t)) 14px 10px;background:linear-gradient(180deg,var(--bg) 72%,rgba(11,14,20,0));backdrop-filter:blur(18px)}
+    html[data-theme="light"] .topbar{background:linear-gradient(180deg,var(--bg) 72%,rgba(243,245,251,0))}
+    .top-row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+    .brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:18px;letter-spacing:.2px;min-width:0;flex:1}
+    .brand-mark{width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg,var(--primary),var(--primary-2));display:grid;place-items:center;color:#fff;font-size:17px;box-shadow:0 8px 20px rgba(91,140,255,.32);flex:none}
+    .brand-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .top-actions{display:flex;gap:4px;flex:none}
+    .icon-btn{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;color:var(--text);background:var(--surface);border:1px solid var(--line);font-size:19px;transition:transform .12s,background .12s}
+    .icon-btn:active{transform:scale(.94);background:var(--surface-2)}
+    .search-box{display:flex;align-items:center;gap:8px;height:44px;padding:0 12px;border-radius:999px;background:var(--surface);border:1px solid var(--line);box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
+    .search-box svg{width:19px;height:19px;color:var(--muted);flex:none}
+    .search-box input{border:0;outline:0;background:transparent;min-width:0;flex:1;color:var(--text)}
+    .search-box input::placeholder{color:var(--faint)}
+    .search-clear{width:28px;height:28px;border-radius:50%;color:var(--muted);display:none;place-items:center;background:var(--surface-2)}
+    .search-clear.show{display:grid}
+    .category-bar{display:flex;gap:8px;overflow-x:auto;padding:10px 2px 4px;scrollbar-width:none}
+    .category-bar::-webkit-scrollbar{display:none}
+    body[data-page="play"] .search-box,
+    body[data-page="play"] .category-bar{display:none}
+    body[data-page="play"] .topbar{padding-bottom:4px}
+    .chip{white-space:nowrap;padding:8px 14px;border-radius:999px;background:var(--surface);border:1px solid var(--line);color:var(--muted);font-size:14px;font-weight:650;transition:all .15s}
+    .chip.active{color:#fff;background:linear-gradient(135deg,var(--primary),var(--primary-2));border-color:transparent;box-shadow:0 8px 20px rgba(91,140,255,.26)}
+    .chip:active{transform:scale(.96)}
+    main{padding:10px 14px calc(22px + var(--safe-b))}
+    .page{display:none;animation:fadeIn .22s ease}
+    .page.active{display:block}
+    @keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+    .section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:22px 0 12px}
+    .section-title{font-size:20px;font-weight:850;letter-spacing:.2px;margin:0}
+    .section-more{color:var(--muted);font-size:13px;font-weight:650;display:flex;align-items:center;gap:3px;min-height:32px;padding:0 4px}
+    .section-more:active{color:var(--primary)}
+    .continue-card{display:flex;gap:12px;align-items:center;padding:10px;border-radius:16px;background:linear-gradient(135deg,rgba(91,140,255,.18),rgba(139,92,246,.12));border:1px solid rgba(91,140,255,.22);margin-bottom:14px}
+    .continue-poster{width:72px;height:104px;border-radius:12px;object-fit:cover;background:var(--surface-2);flex:none}
+    .continue-info{min-width:0;flex:1}
+    .continue-kicker{font-size:12px;color:var(--primary);font-weight:750;margin-bottom:4px}
+    .continue-title{font-weight:800;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .progress-track{height:6px;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden;margin:9px 0 7px}
+    html[data-theme="light"] .progress-track{background:rgba(15,23,42,.1)}
+    .progress-fill{height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--primary),var(--primary-2))}
+    .continue-meta{font-size:12px;color:var(--muted)}
+    .continue-play{width:44px;height:44px;border-radius:50%;background:var(--primary);color:#fff;display:grid;place-items:center;flex:none;box-shadow:0 10px 22px rgba(91,140,255,.32)}
+    .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+    .grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .poster-card{min-width:0;cursor:pointer}
+    .poster{position:relative;aspect-ratio:2/3;border-radius:15px;overflow:hidden;background:linear-gradient(145deg,var(--surface-2),var(--surface));border:1px solid var(--line);box-shadow:0 10px 24px rgba(0,0,0,.18)}
+    .poster img{width:100%;height:100%;object-fit:cover;transition:transform .22s ease}
+    .poster-card:active .poster img{transform:scale(1.035)}
+    .poster-fallback{display:grid;place-items:center;padding:10px;text-align:center;color:var(--muted);font-weight:800;font-size:15px;background:radial-gradient(circle at 30% 20%,rgba(91,140,255,.25),transparent 45%),linear-gradient(145deg,var(--surface-2),var(--surface))}
+    .poster-fallback::before{content:attr(data-initial);font-size:24px;letter-spacing:1px}
+    .poster-badge{position:absolute;top:8px;right:8px;padding:3px 7px;border-radius:999px;background:rgba(0,0,0,.68);color:#fff;font-size:11px;font-weight:800;backdrop-filter:blur(8px)}
+    .poster-title{margin-top:8px;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .poster-sub{font-size:11px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .skeleton{position:relative;overflow:hidden;background:var(--surface);border:1px solid var(--line)}
+    .skeleton::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.08),transparent);animation:shimmer 1.3s infinite}
+    @keyframes shimmer{to{transform:translateX(100%)}}
+    .skeleton .poster{border:0}
+    .empty{padding:42px 18px;text-align:center;color:var(--muted);border:1px dashed var(--line-strong);border-radius:var(--radius);background:var(--surface)}
+    .empty .empty-icon{font-size:34px;margin-bottom:10px}
+    .empty strong{display:block;color:var(--text);font-size:16px;margin-bottom:6px}
+    .empty p{margin:0 0 16px;font-size:13px}
+    .btn{min-height:44px;padding:0 18px;border-radius:14px;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:800;border:1px solid transparent;transition:transform .12s,filter .12s,background .12s}
+    .btn:active{transform:scale(.97)}
+    .btn-primary{background:linear-gradient(135deg,var(--primary),var(--primary-2));color:#fff;box-shadow:0 10px 22px rgba(91,140,255,.25)}
+    .btn-secondary{background:var(--surface);border-color:var(--line);color:var(--text)}
+    .btn-danger{background:linear-gradient(135deg,#f43f5e,#fb7185);color:#fff}
+    .btn-ghost{color:var(--primary);background:var(--primary-soft)}
+    .btn-block{width:100%}
+    .btn-sm{min-height:34px;padding:0 12px;border-radius:10px;font-size:13px}
+    .btn[disabled]{opacity:.55;pointer-events:none}
+    .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px;box-shadow:0 10px 26px rgba(0,0,0,.12)}
+    .card + .card{margin-top:12px}
+    .source-row{display:flex;align-items:center;gap:12px;padding:14px;border-radius:16px;background:var(--surface-2);border:1px solid var(--line);margin-top:10px;transition:opacity .15s,transform .15s;position:relative;overflow:hidden}
+    .source-row:active{transform:scale(.99)}
+    .source-row.disabled{opacity:.55}
+    .source-icon{width:38px;height:38px;border-radius:12px;background:var(--primary-soft);color:var(--primary);display:grid;place-items:center;flex:none;font-weight:900}
+    .source-main{min-width:0;flex:1}
+    .source-name{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .source-meta{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+    .status-dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:5px;vertical-align:1px}
+    .status-ok{background:var(--success)}
+    .status-error{background:var(--danger)}
+    .status-unknown{background:var(--faint)}
+    .source-actions{display:flex;gap:5px;flex:none}
+    .mini-btn{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:var(--muted);background:var(--surface)}
+    .mini-btn:active{background:var(--surface-3)}
+    .switch{position:relative;width:48px;height:28px;flex:none}
+    .switch input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:2}
+    .switch span{position:absolute;inset:0;border-radius:999px;background:var(--surface-3);transition:.2s}
+    .switch span::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.25);transition:.2s}
+    .switch input:checked + span{background:linear-gradient(135deg,var(--primary),var(--primary-2))}
+    .switch input:checked + span::after{transform:translateX(20px)}
+    .sheet-mask,.modal-mask{position:fixed;inset:0;background:rgba(3,7,18,.58);backdrop-filter:blur(5px);z-index:200;opacity:0;pointer-events:none;transition:opacity .2s}
+    .sheet-mask.show,.modal-mask.show{opacity:1;pointer-events:auto}
+    .sheet{position:fixed;left:0;right:0;bottom:0;z-index:210;max-height:88vh;overflow:auto;border-radius:24px 24px 0 0;background:var(--surface);border:1px solid var(--line);border-bottom:0;transform:translateY(105%);transition:transform .24s cubic-bezier(.2,.8,.2,1);padding:8px 16px calc(20px + var(--safe-b));box-shadow:var(--shadow)}
+    .sheet.show{transform:translateY(0)}
+    .sheet-handle{width:42px;height:5px;border-radius:99px;background:var(--line-strong);margin:7px auto 12px}
+    .sheet-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0 14px}
+    .sheet-title h2{font-size:21px;margin:0}
+    .sheet-grid{display:grid;grid-template-columns:112px 1fr;gap:14px}
+    .group-list{display:flex;flex-direction:column;gap:7px}
+    .group-item{padding:11px 8px;border-radius:13px;text-align:center;color:var(--muted);font-weight:750;background:var(--surface-2);border:1px solid transparent;min-height:42px}
+    .group-item.active{color:var(--primary);border-color:rgba(91,140,255,.35);background:var(--primary-soft)}
+    .source-list{min-height:120px}
+    .source-swipe{position:relative;overflow:hidden;border-radius:16px;margin-bottom:10px}
+    .source-swipe-actions{position:absolute;right:0;top:0;bottom:0;display:flex;align-items:center;gap:6px;padding:0 10px;background:var(--surface-3)}
+    .source-swipe-body{position:relative;background:var(--surface-2);border:1px solid var(--line);transition:transform .18s;touch-action:pan-y}
+    .source-swipe-body.swiped{transform:translateX(-102px)}
+    .form-grid{display:grid;gap:12px}
+    .field label{display:block;font-size:13px;font-weight:750;color:var(--muted);margin-bottom:6px}
+    .field input,.field select,.field textarea{width:100%;min-height:44px;border-radius:13px;border:1px solid var(--line);background:var(--surface-2);color:var(--text);padding:10px 12px;outline:0}
+    .field textarea{min-height:92px;resize:vertical}
+    .field input:focus,.field select:focus,.field textarea:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(91,140,255,.14)}
+    .field-hint{font-size:12px;color:var(--faint);margin-top:5px}
+    .form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .modal{position:fixed;inset:0;z-index:220;display:grid;place-items:center;padding:18px;visibility:hidden;opacity:0;transition:opacity .18s,visibility .18s}
+    .modal.show{visibility:visible;opacity:1}
+    .modal-panel{width:min(520px,100%);max-height:86vh;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:20px;box-shadow:var(--shadow);transform:translateY(12px) scale(.985);transition:transform .18s}
+    .modal.show .modal-panel{transform:none}
+    .modal-title{font-size:19px;font-weight:850;margin:0 0 14px}
+    .modal-actions{display:flex;gap:10px;margin-top:18px}
+    .modal-actions .btn{flex:1}
+    .tabbar{position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:100%;max-width:580px;height:var(--tab-h);z-index:100;display:grid;grid-template-columns:repeat(5,1fr);padding:6px 6px calc(6px + var(--safe-b));background:color-mix(in srgb,var(--surface) 88%,transparent);border-top:1px solid var(--line);backdrop-filter:blur(22px);box-shadow:0 -12px 34px rgba(0,0,0,.16)}
+    .tab-item{min-width:0;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--faint);font-size:11px;font-weight:750;border-radius:14px;user-select:none;-webkit-user-select:none}
+    .tab-item svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+    .tab-item.active{color:var(--primary)}
+    .tab-item.active .tab-icon{filter:drop-shadow(0 6px 12px rgba(91,140,255,.28))}
+    .resume-dock{position:fixed;left:50%;bottom:calc(var(--tab-h) + 10px);width:min(580px,calc(100% - 16px));z-index:90;display:flex;align-items:center;gap:10px;padding:8px 10px 8px 8px;border:1px solid rgba(255,255,255,.22);border-radius:20px;background:linear-gradient(135deg,rgba(244,114,182,.94),rgba(139,92,246,.94));color:#fff;box-shadow:0 16px 36px rgba(76,29,149,.32);transform:translate(-50%,160%);transition:transform .26s cubic-bezier(.2,.8,.2,1)}
+    .resume-dock.show{transform:translate(-50%,0)}
+    .resume-dock[hidden]{display:none}
+    .resume-main{min-width:0;flex:1;display:flex;align-items:center;gap:10px;text-align:left;color:#fff;background:transparent;padding:0;border-radius:14px}
+    .resume-cover{width:46px;height:64px;border-radius:11px;object-fit:cover;background:rgba(255,255,255,.18);flex:none}
+    .resume-text{min-width:0;flex:1}
+    .resume-kicker{font-size:11px;opacity:.86;font-weight:750;margin-bottom:2px}
+    .resume-title{font-size:14px;font-weight:850;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .resume-play{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.22);flex:none;font-size:15px}
+    .resume-close{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:rgba(255,255,255,.88);font-size:20px;flex:none}
+    body[data-resume="1"]{padding-bottom:calc(var(--tab-h) + 88px)}
+    .toast{position:fixed;left:50%;bottom:calc(var(--tab-h) + 82px);transform:translate(-50%,18px);z-index:400;max-width:min(420px,calc(100vw - 32px));padding:11px 16px;border-radius:999px;background:rgba(17,24,39,.92);color:#fff;font-size:13px;font-weight:700;opacity:0;pointer-events:none;transition:all .22s;box-shadow:0 14px 34px rgba(0,0,0,.32);text-align:center}
+    .toast.show{opacity:1;transform:translate(-50%,0)}
+    .toast.error{background:rgba(159,18,57,.94)}
+    .toast.success{background:rgba(6,95,70,.94)}
+    .detail-hero{position:relative;min-height:300px;border-radius:22px;overflow:hidden;margin-bottom:16px;background:var(--surface-2)}
+    .detail-hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.5}
+    .detail-hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,14,20,.05),var(--bg) 88%)}
+    .detail-hero-inner{position:relative;z-index:1;padding:150px 18px 18px}
+    .detail-hero .poster{width:128px;height:184px;float:left;margin-right:16px}
+    .detail-title{font-size:25px;font-weight:900;line-height:1.25;margin:0 0 8px;text-shadow:0 2px 16px rgba(0,0,0,.5)}
+    .meta-row{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0}
+    .meta-pill{padding:4px 9px;border-radius:999px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.14);font-size:12px;color:#e5e7eb}
+    .detail-line{margin:0 0 6px;color:var(--muted);font-size:13px;line-height:1.6}
+    .detail-line b{color:var(--text);font-weight:700}
+    .desc{color:var(--muted);font-size:14px;line-height:1.75;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+    .desc.expanded{display:block}
+    .detail-actions{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:9px;margin:16px 0}
+    .episode-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+    .episode-btn{min-height:42px;padding:8px 6px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);color:var(--text);font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .episode-btn.active{border-color:var(--primary);color:var(--primary);background:var(--primary-soft)}
+    .line-tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}
+    .line-tabs::-webkit-scrollbar{display:none}
+    .line-tab{padding:8px 13px;border-radius:999px;background:var(--surface-2);color:var(--muted);font-weight:750;font-size:13px;white-space:nowrap}
+    .line-tab.active{color:#fff;background:var(--primary)}
+    .player-shell{position:relative;border-radius:20px;overflow:hidden;background:#000;border:1px solid var(--line);box-shadow:var(--shadow)}
+    video{width:100%;height:auto;max-height:72vh;display:block;background:#000}
+    .player-error{position:absolute;inset:0;display:none;place-items:center;text-align:center;padding:24px;color:#fff;background:rgba(0,0,0,.82)}
+    .player-error.show{display:grid}
+    .player-error strong{font-size:17px;margin-bottom:8px}
+    .player-controls{display:flex;gap:8px;flex-wrap:wrap;padding:10px;background:var(--surface)}
+    .player-controls .btn{min-height:38px;padding:0 12px;font-size:13px}
+    .setting-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 0;border-bottom:1px solid var(--line)}
+    .setting-row:last-child{border-bottom:0}
+    .setting-label{font-weight:800}
+    .setting-desc{font-size:12px;color:var(--muted);margin-top:2px}
+    .stats-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+    .stat{padding:14px 10px;text-align:center;background:var(--surface-2);border-radius:16px;border:1px solid var(--line)}
+    .stat b{display:block;font-size:22px;line-height:1.2}
+    .stat span{font-size:12px;color:var(--muted)}
+    .history-item{display:flex;gap:12px;padding:10px;border-radius:16px;background:var(--surface-2);border:1px solid var(--line);margin-top:10px;position:relative}
+    .history-item .poster{width:78px;height:112px;border-radius:12px;flex:none}
+    .history-info{min-width:0;flex:1}
+    .history-title{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .history-sub{font-size:12px;color:var(--muted);margin-top:4px}
+    .history-actions{display:flex;flex-direction:column;gap:6px;align-items:flex-end;justify-content:space-between}
+    .history-delete{width:32px;height:32px;border-radius:10px;color:var(--muted);display:grid;place-items:center;background:var(--surface)}
+    .live-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .live-card{border-radius:16px;overflow:hidden;background:var(--surface);border:1px solid var(--line);cursor:pointer}
+    .live-cover{aspect-ratio:16/9;display:grid;place-items:center;background:linear-gradient(135deg,rgba(91,140,255,.22),rgba(139,92,246,.18));color:var(--primary);font-size:30px}
+    .live-body{padding:10px 11px}
+    .live-title{font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .live-meta{font-size:12px;color:var(--muted);margin-top:3px}
+    .search-history{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+    mark{background:rgba(251,191,36,.28);color:inherit;border-radius:4px;padding:0 2px}
+    .safe-note{font-size:12px;color:var(--faint);line-height:1.7}
+    .diagnose-text{max-height:42vh;overflow:auto;white-space:pre-wrap;word-break:break-word;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px;font:12px/1.65 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--muted)}
+    .install-banner{display:flex;align-items:center;gap:12px;padding:14px;border-radius:16px;background:linear-gradient(135deg,rgba(91,140,255,.18),rgba(139,92,246,.12));border:1px solid rgba(91,140,255,.25);margin-bottom:14px}
+    .install-banner div{flex:1}
+    .install-banner strong{display:block}
+    .install-banner p{margin:3px 0 0;font-size:12px;color:var(--muted)}
+    .footer{padding:24px 10px 8px;text-align:center;color:var(--faint);font-size:12px;line-height:1.8}
+    @media (min-width:620px){
+      body{background:radial-gradient(circle at 50% 0,rgba(91,140,255,.12),transparent 42%),var(--bg)}
+      .app{margin-top:18px;margin-bottom:18px;border-radius:28px;min-height:calc(100vh - 36px);overflow:hidden;border:1px solid var(--line)}
+      .tabbar{border-radius:24px 24px 0 0}
+      .grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+    }
+    @media (prefers-reduced-motion:reduce){
+      *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="top-row">
+        <div class="brand">
+          <span class="brand-mark">影</span>
+          <span class="brand-name">影视学习库</span>
+        </div>
+        <div class="top-actions">
+          <button class="icon-btn" id="refreshBtn" type="button" aria-label="刷新数据源" title="刷新数据源">↻</button>
+          <button class="icon-btn" id="importBtn" type="button" aria-label="导入 JSON 数据" title="导入 JSON">↥</button>
+          <button class="icon-btn" id="addSourceBtn" type="button" aria-label="添加数据源" title="添加数据源">＋</button>
+        </div>
+      </div>
+      <form class="search-box" id="searchForm" role="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+        <input id="globalSearch" type="search" autocomplete="off" enterkeyhint="search" placeholder="搜索影片名、演员、导演或关键词" aria-label="搜索影片" />
+        <button class="search-clear" id="clearSearch" type="button" aria-label="清空搜索">×</button>
+      </form>
+      <nav class="category-bar" id="categoryBar" aria-label="内容分类"></nav>
+    </header>
+
+    <main>
+      <section class="page active" id="page-home" aria-label="首页"></section>
+      <section class="page" id="page-search" aria-label="搜索结果"></section>
+      <section class="page" id="page-live" aria-label="直播"></section>
+      <section class="page" id="page-short" aria-label="短剧"></section>
+      <section class="page" id="page-history" aria-label="历史与收藏"></section>
+      <section class="page" id="page-mine" aria-label="我的"></section>
+      <section class="page" id="page-detail" aria-label="影片详情"></section>
+      <section class="page" id="page-play" aria-label="播放器"></section>
+    </main>
+
+    <div class="resume-dock" id="resumeDock" hidden>
+      <button class="resume-main" type="button" data-action="resume" data-id="">
+        <img class="resume-cover" id="resumeCover" alt="">
+        <span class="resume-text">
+          <span class="resume-kicker">继续观看</span>
+          <span class="resume-title" id="resumeTitle">上次看到</span>
+        </span>
+        <span class="resume-play" aria-hidden="true">▶</span>
+      </button>
+      <button class="resume-close" type="button" aria-label="关闭续播提示" data-action="dismissResume">×</button>
+    </div>
+
+    <nav class="tabbar" id="tabbar" aria-label="底部导航">
+      <button class="tab-item active" type="button" data-route="home"><span class="tab-icon">⌂</span><span>主页</span></button>
+      <button class="tab-item" type="button" data-route="live"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="3"></rect><path d="m10 9 5 3-5 3z"></path></svg><span>直播</span></button>
+      <button class="tab-item" type="button" data-route="short"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="m10 8 6 4-6 4z"></path></svg><span>短剧</span></button>
+      <button class="tab-item" type="button" data-route="history"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg><span>历史/收藏</span></button>
+      <button class="tab-item" type="button" data-route="mine"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.6-4.2 5-6 8-6s6.4 1.8 8 6"></path></svg><span>我的</span></button>
+    </nav>
+  </div>
+
+  <div class="sheet-mask" id="sheetMask"></div>
+  <section class="sheet" id="sourceSheet" role="dialog" aria-modal="true" aria-labelledby="sourceSheetTitle">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title">
+      <h2 id="sourceSheetTitle">仓库管理</h2>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-secondary btn-sm" type="button" data-action="refreshSources">刷新</button>
+        <button class="btn btn-primary btn-sm" type="button" data-action="openSourceModal">添加</button>
+      </div>
+    </div>
+    <div class="safe-note" style="margin:-4px 0 12px">长按卡片复制地址；安卓可左滑删除。仅支持你拥有版权或已获得授权的合法 JSON、M3U/M3U8 地址。</div>
+    <div class="sheet-grid">
+      <div class="group-list" id="sourceGroups"></div>
+      <div class="source-list" id="sourceList"></div>
+    </div>
+  </section>
+
+  <div class="modal-mask" id="modalMask"></div>
+  <section class="modal" id="sourceModal" role="dialog" aria-modal="true" aria-labelledby="sourceModalTitle">
+    <div class="modal-panel">
+      <h2 class="modal-title" id="sourceModalTitle">添加 JSON 数据源</h2>
+      <form id="sourceForm" class="form-grid">
+        <input type="hidden" id="sourceId" />
+        <div class="field"><label for="sourceName">名称</label><input id="sourceName" maxlength="40" placeholder="例如：我的合法片库" required /></div>
+        <p class="field-hint">字段映射可留空；常见的 <code>vod_name</code>、<code>vod_pic</code>、<code>vod_year</code>、<code>vod_play_from</code>、<code>vod_play_url</code> 等会自动识别。</p>
+        <div class="field"><label for="sourceUrl">JSON 接口地址</label><input id="sourceUrl" inputmode="url" placeholder="https://example.com/list.json" required /><div class="field-hint">支持 {page} 占位；远程接口需允许跨域读取，HTTPS 页面不能请求 HTTP 接口。本地文件源不可直接改地址，可重新导入文件。</div><button type="button" class="btn btn-secondary btn-sm" id="reimportLocalBtn" data-action="reimportLocal" hidden>重新导入本地 JSON 文件</button></div>
+        <div class="form-row">
+          <div class="field"><label for="sourceGroup">分组</label><input id="sourceGroup" maxlength="20" placeholder="默认" /></div>
+          <div class="field"><label for="sourcePageParam">分页参数</label><input id="sourcePageParam" maxlength="20" placeholder="page" /></div>
+        </div>
+        <div class="form-row">
+          <div class="field"><label for="titleField">标题字段</label><input id="titleField" placeholder="title" /></div>
+          <div class="field"><label for="videoField">视频字段</label><input id="videoField" placeholder="videoUrl" /></div>
+        </div>
+        <div class="form-row">
+          <div class="field"><label for="coverField">封面字段</label><input id="coverField" placeholder="cover" /></div>
+          <div class="field"><label for="typeField">类型字段</label><input id="typeField" placeholder="type" /></div>
+        </div>
+        <div class="form-row">
+          <div class="field"><label for="yearField">年份字段</label><input id="yearField" placeholder="year" /></div>
+          <div class="field"><label for="ratingField">评分字段</label><input id="ratingField" placeholder="rating" /></div>
+        </div>
+        <div class="form-row">
+          <div class="field"><label for="descField">简介字段</label><input id="descField" placeholder="desc" /></div>
+          <div class="field"><label for="episodesField">分集字段</label><input id="episodesField" placeholder="episodes" /></div>
+        </div>
+        <div class="form-row">
+          <div class="field"><label for="linesField">线路字段</label><input id="linesField" placeholder="lines" /></div>
+          <div class="field"><label for="subtitleField">字幕字段</label><input id="subtitleField" placeholder="subtitle" /></div>
+        </div>
+        <div class="form-row">
+          <div class="field"><label for="listPath">列表路径</label><input id="listPath" placeholder="data.list" /><div class="field-hint">多层字段用点号，例如 data.list</div></div>
+          <div class="field"><label for="maxPages">最大页数</label><input id="maxPages" type="number" min="1" max="20" value="3" /></div>
+        </div>
+        <label class="setting-row"><span><span class="setting-label">启用此数据源</span><br><span class="setting-desc">关闭后不参与搜索和首页加载</span></span><span class="switch"><input id="sourceEnabled" type="checkbox" checked /><span></span></span></label>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" data-action="closeModal">取消</button>
+          <button type="submit" class="btn btn-primary">保存</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <section class="modal" id="liveModal" role="dialog" aria-modal="true" aria-labelledby="liveModalTitle">
+    <div class="modal-panel">
+      <h2 class="modal-title" id="liveModalTitle">添加合法直播频道</h2>
+      <form id="liveForm" class="form-grid">
+        <input type="hidden" id="liveId" />
+        <div class="field"><label for="liveName">频道名称</label><input id="liveName" maxlength="40" required /></div>
+        <div class="field"><label for="liveUrl">M3U/M3U8 地址</label><input id="liveUrl" inputmode="url" placeholder="https://example.com/live.m3u8" required /></div>
+        <div class="form-row">
+          <div class="field"><label for="liveGroup">分组</label><input id="liveGroup" maxlength="20" placeholder="默认" /></div>
+          <div class="field"><label for="liveCover">封面地址（可选）</label><input id="liveCover" inputmode="url" /></div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" data-action="closeModal">取消</button>
+          <button type="submit" class="btn btn-primary">保存</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <section class="modal" id="confirmModal" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="modal-panel">
+      <h2 class="modal-title" id="confirmTitle">确认操作</h2>
+      <p id="confirmMessage" class="safe-note" style="font-size:14px;color:var(--muted)"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" id="confirmCancel">取消</button>
+        <button type="button" class="btn btn-danger" id="confirmOk">确认</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="modal" id="diagnoseModal" role="dialog" aria-modal="true" aria-labelledby="diagnoseTitle">
+    <div class="modal-panel">
+      <h2 class="modal-title" id="diagnoseTitle">数据源诊断</h2>
+      <pre id="diagnoseText" class="diagnose-text"></pre>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" data-action="closeModal">关闭</button>
+        <button type="button" id="copyDiagnostic" class="btn btn-primary" data-action="copyDiagnostic">复制诊断信息</button>
+      </div>
+    </div>
+  </section>
+
+  <input type="file" id="fileInput" accept=".json,application/json" hidden />
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+  (() => {
+    'use strict';
+
+    const APP_VERSION = 2;
+    const STORAGE_KEYS = {
+      meta: 'legal_video_meta_v2',
+      favorites: 'legal_video_favorites_v2',
+      history: 'legal_video_history_v2',
+      progress: 'legal_video_progress_v2',
+      sources: 'legal_video_sources_v2',
+      live: 'legal_video_live_v2',
+      settings: 'legal_video_settings_v2',
+      searchHistory: 'legal_video_search_history_v2',
+      localMovies: 'legal_video_local_movies_v2'
+    };
+    const CATEGORIES = ['主页', '电视剧', '电影', '综艺', '动漫', '短剧', '纪录片'];
+    const RENDER_LIMIT = 120;
+    const DEFAULT_SETTINGS = {
+      theme: 'auto',
+      autoplay: true,
+      rememberProgress: true,
+      autoNext: true,
+      hls: true,
+      subtitle: true,
+      playbackRate: 1
+    };
+
+    const DEMO_MOVIES = [
+      { id: 'demo-bbb', sourceId: 'demo', title: 'Big Buck Bunny', type: '动画短片', year: 2008, rating: '8.8', cover: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/BigBuckBunny.jpg', desc: '公开测试视频。用于验证播放、进度、倍速、全屏和移动端适配，不代表任何商业影视资源。', videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4', lines: [{ name: '公开测试源', episodes: [{ name: '完整短片', url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4' }] }] },
+      { id: 'demo-elephants', sourceId: 'demo', title: 'Elephants Dream', type: '动画短片', year: 2006, rating: '8.2', cover: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ElephantsDream.jpg', desc: '公开测试视频。用于验证不同视频编码、字幕样式和播放失败状态。', videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4', lines: [{ name: '公开测试源', episodes: [{ name: '完整短片', url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4' }] }] },
+      { id: 'demo-blazes', sourceId: 'demo', title: 'For Bigger Blazes', type: '测试短片', year: 2014, rating: '7.6', cover: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ForBiggerBlazes.jpg', desc: '公开测试视频。可用于测试续播、收藏、历史记录和本地 JSON 导入。', videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4', lines: [{ name: '公开测试源', episodes: [{ name: '完整短片', url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4' }] }] }
+    ];
+
+    const $ = (selector, root = document) => root.querySelector(selector);
+    const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+    const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
+
+    function esc(value) {
+      return String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    }
+
+    function escapeRegExp(value) {
+      return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+
+    function safeUrl(value, base = location.href) {
+      if (!value) return '';
+      try {
+        const url = new URL(String(value), base);
+        if (url.protocol !== 'http:' && url.protocol !== 'https:') return '';
+        return url.href;
+      } catch {
+        return '';
+      }
+    }
+
+    function formatTime(seconds) {
+      const s = Math.max(0, Math.floor(Number(seconds) || 0));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const sec = s % 60;
+      const mm = String(m).padStart(2, '0');
+      const ss = String(sec).padStart(2, '0');
+      return h ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+    }
+
+    function formatDate(ts) {
+      const d = new Date(Number(ts) || Date.now());
+      const p = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+    }
+
+    function debounce(fn, wait = 260) {
+      let timer;
+      return function (...args) {
+        clearTimeout(timer);
+        timer = setTimeout(() => fn.apply(this, args), wait);
+      };
+    }
+
+    function uid(prefix = 'id') {
+      return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+    }
+
+    function downloadJson(data, filename) {
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
+    const Store = {
+      read(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          return raw === null ? fallback : JSON.parse(raw);
+        } catch (error) {
+          console.warn('本地数据读取失败', key, error);
+          return fallback;
+        }
+      },
+      write(key, value) {
+        try {
+          localStorage.setItem(key, JSON.stringify(value));
+          return true;
+        } catch (error) {
+          console.error('本地数据写入失败', key, error);
+          toast('本地存储已满或被浏览器禁用，数据未能保存', 'error');
+          return false;
+        }
+      },
+      remove(key) {
+        try { localStorage.removeItem(key); } catch {}
+      },
+      migrate() {
+        const legacyKeys = {
+          favorites: 'pwa_video_favorites_v1',
+          history: 'pwa_video_history_v1',
+          progress: 'pwa_video_progress_v1',
+          sources: 'pwa_video_sources_v1',
+          live: 'pwa_video_live_v1',
+          settings: 'pwa_video_settings_v1',
+          searchHistory: 'pwa_video_search_history_v1'
+        };
+        Object.entries(legacyKeys).forEach(([key, legacyKey]) => {
+          if (localStorage.getItem(STORAGE_KEYS[key]) !== null) return;
+          const raw = localStorage.getItem(legacyKey);
+          if (!raw) return;
+          try {
+            let data = JSON.parse(raw);
+            if (key === 'favorites' && Array.isArray(data) && typeof data[0] === 'string') {
+              data = data.map(id => ({ id, favoriteAt: Date.now() }));
+            }
+            if (key === 'history' && Array.isArray(data) && typeof data[0] === 'string') {
+              data = data.map(id => ({ id, lastPlayedAt: Date.now() }));
+            }
+            this.write(STORAGE_KEYS[key], data);
+          } catch (error) {
+            console.warn('旧数据迁移失败', legacyKey, error);
+          }
+        });
+
+        const meta = this.read(STORAGE_KEYS.meta, { version: 1 });
+        if (meta.version !== APP_VERSION) {
+          this.write(STORAGE_KEYS.meta, { version: APP_VERSION, migratedAt: Date.now() });
+        }
+      }
+    };
+
+    Store.migrate();
+
+    function sanitizeIdRecords(list) {
+      if (!Array.isArray(list)) return [];
+      const seen = new Set();
+      return list.filter(item => item && typeof item === 'object' && item.id !== undefined && item.id !== null)
+        .map(item => ({ ...item, id: String(item.id) }))
+        .filter(item => {
+          if (seen.has(item.id)) return false;
+          seen.add(item.id);
+          return true;
+        })
+        .slice(0, 1000);
+    }
+
+    function sanitizeStringList(list, max = 10) {
+      if (!Array.isArray(list)) return [];
+      return [...new Set(list.filter(item => typeof item === 'string' && item.trim()).map(item => item.trim().slice(0, 80)))].slice(0, max);
+    }
+
+    function sanitizeSettings(raw) {
+      const value = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+      const rate = Number(value.playbackRate);
+      return {
+        theme: ['auto', 'light', 'dark'].includes(value.theme) ? value.theme : 'auto',
+        autoplay: value.autoplay !== false,
+        rememberProgress: value.rememberProgress !== false,
+        autoNext: value.autoNext !== false,
+        hls: value.hls !== false,
+        subtitle: value.subtitle !== false,
+        playbackRate: [0.5, 0.75, 1, 1.25, 1.5, 2].includes(rate) ? rate : 1
+      };
+    }
+
+    function sanitizeSources(list) {
+      if (!Array.isArray(list)) return [];
+      return list.filter(item => {
+        if (!item || typeof item !== 'object') return false;
+        if (item.local === true) return true;
+        return !!safeUrl(item.url);
+      }).map(item => ({
+        ...item,
+        id: String(item.id || uid('src')),
+        name: String(item.name || '未命名源').slice(0, 60),
+        url: item.local === true ? String(item.url || '') : safeUrl(item.url),
+        group: String(item.group || '默认').slice(0, 30),
+        enabled: item.enabled !== false,
+        maxPages: Math.min(20, Math.max(1, Number(item.maxPages) || 1)),
+        pageSize: Math.min(50, Math.max(1, Number(item.pageSize) || 20))
+      })).slice(0, 100);
+    }
+
+    function sanitizeLive(list) {
+      if (!Array.isArray(list)) return [];
+      return list.filter(item => item && typeof item === 'object' && safeUrl(item.url))
+        .map(item => ({
+          ...item,
+          id: String(item.id || uid('live')),
+          name: String(item.name || '未命名频道').slice(0, 60),
+          url: safeUrl(item.url),
+          group: String(item.group || '直播').slice(0, 30)
+        }))
+        .slice(0, 500);
+    }
+
+    const localMovies = sanitizeMovieList(Store.read(STORAGE_KEYS.localMovies, []));
+    const state = {
+      movies: [...DEMO_MOVIES, ...localMovies],
+      sources: sanitizeSources(Store.read(STORAGE_KEYS.sources, [])),
+      live: sanitizeLive(Store.read(STORAGE_KEYS.live, [])),
+      favorites: sanitizeIdRecords(Store.read(STORAGE_KEYS.favorites, [])),
+      history: sanitizeIdRecords(Store.read(STORAGE_KEYS.history, [])),
+      progress: sanitizeProgress(Store.read(STORAGE_KEYS.progress, {})),
+      searchHistory: sanitizeStringList(Store.read(STORAGE_KEYS.searchHistory, [])),
+      settings: sanitizeSettings(Store.read(STORAGE_KEYS.settings, {})),
+      localMovies,
+      category: '主页',
+      keyword: '',
+      sourceGroup: '全部',
+      historyTab: 'history',
+      sourcePage: {},
+      loadingSources: false,
+      sourceLoadToken: 0,
+      loadingMore: false,
+      current: null,
+      currentLine: 0,
+      currentEpisode: 0,
+      pendingResumeTime: null,
+      hls: null,
+      hlsScriptPromise: null,
+      hlsRecoveries: 0,
+      dismissedResumeId: null,
+      saveTimer: 0,
+      lastSaveAt: 0,
+      videoEl: null,
+      videoError: false,
+      deferredPrompt: null,
+      sheetOpen: false,
+      modalOpen: false,
+      pendingImportSourceId: null
+    };
+
+    let toastTimer;
+    function toast(message, type = 'info') {
+      const el = $('#toast');
+      el.textContent = message;
+      el.className = `toast show ${type}`;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.className = 'toast'; }, 2600);
+    }
+
+    let confirmResolver = null;
+    function askConfirm(title, message, okText = '确认') {
+      $('#confirmTitle').textContent = title;
+      $('#confirmMessage').textContent = message;
+      $('#confirmOk').textContent = okText;
+      openModal('confirmModal');
+      return new Promise(resolve => { confirmResolver = resolve; });
+    }
+    function resolveConfirm(result) {
+      closeModal('confirmModal');
+      if (confirmResolver) { confirmResolver(result); confirmResolver = null; }
+    }
+
+    function openModal(id) {
+      $('#modalMask').classList.add('show');
+      $('#' + id).classList.add('show');
+      state.modalOpen = true;
+      const first = $('#' + id + ' input,#' + id + ' select,#' + id + ' textarea,#' + id + ' button');
+      setTimeout(() => first?.focus(), 80);
+    }
+    function closeModal(id) {
+      const target = id || $('.modal.show')?.id;
+      if (target) $('#' + target).classList.remove('show');
+      if (!$$('.modal.show').length) $('#modalMask').classList.remove('show');
+      state.modalOpen = false;
+    }
+    function openSheet() {
+      state.sheetOpen = true;
+      $('#sheetMask').classList.add('show');
+      $('#sourceSheet').classList.add('show');
+    }
+    function closeSheet() {
+      state.sheetOpen = false;
+      $('#sheetMask').classList.remove('show');
+      $('#sourceSheet').classList.remove('show');
+    }
+
+    function getDeep(obj, path) {
+      if (!path) return undefined;
+      return String(path).split('.').reduce((acc, key) => (acc == null ? undefined : acc[key]), obj);
+    }
+
+    function parseEpisodeList(input, fallbackSubtitle = '') {
+      if (input == null) return [];
+      const episodes = [];
+      if (Array.isArray(input)) {
+        input.forEach((item, index) => {
+          if (typeof item === 'string') {
+            const [name, url] = item.split('$');
+            const normalized = safeUrl(url);
+            if (normalized) episodes.push({ name: name || `第${index + 1}集`, url: normalized, subtitle: safeUrl(fallbackSubtitle) });
+          } else if (item && typeof item === 'object') {
+            const url = safeUrl(item.url || item.videoUrl || item.playUrl || item.link);
+            if (url) episodes.push({
+              name: item.name || item.title || item.episode || `第${index + 1}集`,
+              url,
+              subtitle: safeUrl(item.subtitle || item.subtitleUrl || item.sub || fallbackSubtitle)
+            });
+          }
+        });
+      } else if (typeof input === 'string') {
+        input.split('#').forEach((part, index) => {
+          const [name, url] = part.split('$');
+          const normalized = safeUrl(url);
+          if (normalized) episodes.push({ name: name || `第${index + 1}集`, url: normalized, subtitle: safeUrl(fallbackSubtitle) });
+        });
+      }
+      return episodes;
+    }
+
+    function parseLines(raw, cfg, fallbackUrl) {
+      const lines = [];
+      const vodPlayUrl = getDeep(raw, cfg.episodesField === 'episodes' ? 'vod_play_url' : cfg.episodesField) || raw.vod_play_url;
+      const vodPlayFrom = getDeep(raw, cfg.linesField === 'lines' ? 'vod_play_from' : cfg.linesField) || raw.vod_play_from;
+      if (typeof vodPlayUrl === 'string' && vodPlayUrl.includes('$$$')) {
+        const names = typeof vodPlayFrom === 'string' ? vodPlayFrom.split('$$$') : [];
+        vodPlayUrl.split('$$$').forEach((group, index) => {
+          const episodes = parseEpisodeList(group, getDeep(raw, cfg.subtitleField));
+          if (episodes.length) lines.push({
+            name: String(names[index] || `线路${index + 1}`).trim() || `线路${index + 1}`,
+            episodes
+          });
+        });
+        if (lines.length) return lines;
+      }
+      const lineRaw = getDeep(raw, cfg.linesField) || raw.lines || raw.playLines || raw.playLines;
+      if (Array.isArray(lineRaw) && lineRaw.length) {
+        lineRaw.forEach((line, index) => {
+          const episodeSource = line.episodes || line.list || line.vod_play_url || line.playUrl || line.url;
+          const lineSubtitle = safeUrl(line.subtitle) || safeUrl(getDeep(raw, cfg.subtitleField));
+          const episodes = parseEpisodeList(episodeSource, lineSubtitle);
+          if (episodes.length) lines.push({ name: line.name || line.title || `线路${index + 1}`, episodes });
+        });
+      }
+      const episodes = parseEpisodeList(
+        getDeep(raw, cfg.episodesField) || raw.episodes || raw.vod_play_url || raw.playUrl || fallbackUrl,
+        getDeep(raw, cfg.subtitleField)
+      );
+      if (episodes.length && !lines.length) lines.push({ name: '默认线路', episodes });
+      if (!lines.length && fallbackUrl) lines.push({ name: '默认线路', episodes: [{ name: '播放', url: fallbackUrl, subtitle: safeUrl(getDeep(raw, cfg.subtitleField)) }] });
+      return lines;
+    }
+
+    function normalizeItem(raw, cfg, index) {
+      if (!raw || typeof raw !== 'object') return null;
+      const pick = (field, ...fallbacks) => {
+        const candidates = [field, ...fallbacks];
+        for (const key of candidates) {
+          const value = getDeep(raw, key);
+          if (value !== undefined && value !== null && value !== '') return value;
+        }
+        return '';
+      };
+      const videoUrl = safeUrl(pick(cfg.videoField, 'vod_play_url', 'playUrl', 'url', 'videoUrl'));
+      const subtitle = safeUrl(pick(cfg.subtitleField, 'vod_subtitle', 'subtitle'));
+      const lines = parseLines(raw, cfg, videoUrl);
+      const finalUrl = lines[0]?.episodes[0]?.url || videoUrl;
+      if (!finalUrl) return null;
+      const idValue = pick(cfg.idField || 'id', 'id', 'vod_id', 'movie_id') || `${cfg.id}_${index}_${finalUrl}`;
+      const title = String(pick(cfg.titleField, 'vod_name', 'movie_name', 'title', 'name') || '未命名影片').slice(0, 120);
+      const year = Number(pick(cfg.yearField, 'vod_year', 'release_year', 'year'));
+      const rating = pick(cfg.ratingField, 'vod_score', 'douban_score', 'score', 'rating');
+      return {
+        id: String(idValue),
+        sourceId: cfg.id,
+        title,
+        cover: safeUrl(pick(cfg.coverField, 'vod_pic', 'cover', 'pic', 'image', 'thumbnail')),
+        type: String(pick(cfg.typeField, 'vod_type', 'type', 'category', 'class', 'vod_class') || '影视'),
+        year: Number.isFinite(year) && year > 0 ? year : '',
+        rating: rating === '' ? '' : String(rating),
+        desc: String(pick(cfg.descField, 'vod_content', 'vod_blurb', 'desc', 'synopsis', 'overview', 'intro') || '暂无简介').slice(0, 3000),
+        actors: String(pick(cfg.actorsField, 'vod_actor', 'actors', 'actor', 'artist', 'performer') || '').slice(0, 300),
+        director: String(pick(cfg.directorField, 'vod_director', 'director', 'directorName') || '').slice(0, 200),
+        videoUrl: finalUrl,
+        subtitle,
+        lines
+      };
+    }
+
+    function normalizePayload(payload, cfg) {
+      const listPath = cfg.listPath || 'data.list';
+      const list = getDeep(payload, listPath) || getDeep(payload, 'data') || payload.list || payload.results || (Array.isArray(payload) ? payload : []);
+      if (!Array.isArray(list)) throw new Error('未找到列表数组，请检查“列表路径”字段');
+      return list.map((item, index) => normalizeItem(item, cfg, index)).filter(Boolean);
+    }
+
+    function buildSourceUrl(source, page = 1) {
+      let url = source.url;
+      if (!url) throw new Error('数据源地址为空');
+      if (url.includes('{page}')) return url.replaceAll('{page}', String(page));
+      if (source.pageParam) {
+        const sep = url.includes('?') ? '&' : '?';
+        return `${url}${sep}${encodeURIComponent(source.pageParam)}=${encodeURIComponent(page)}`;
+      }
+      return url;
+    }
+
+    function describeSourceError(error, url = '') {
+      const message = error?.message || '未知错误';
+      if (error?.name === 'AbortError') return '请求超时：接口响应过慢或网络不稳定，请重试';
+      if (message === 'Failed to fetch') {
+        const parsed = safeUrl(url);
+        if (parsed && location.protocol === 'https:' && parsed.protocol === 'http:') {
+          return '混合内容被浏览器拦截：HTTPS 页面不能直接请求 HTTP 接口，请改用 HTTPS 地址或在本地代理';
+        }
+        if (!navigator.onLine) return '当前设备离线，请检查网络后重试';
+        return '请求失败：地址不可达、证书异常、CORS 跨域未允许或被浏览器拦截';
+      }
+      if (message.startsWith('HTTP ')) {
+        const status = message.replace('HTTP ', '');
+        if (status === '401' || status === '403') return `接口拒绝访问（HTTP ${status}），请检查地址、鉴权参数或访问权限`;
+        if (status === '404') return `接口地址不存在（HTTP 404），请检查 JSON 路径和分页参数`;
+        if (status === '429') return `接口限流（HTTP 429），请稍后重试或降低刷新频率`;
+        return `接口返回 HTTP ${status}，请检查地址、参数和服务状态`;
+      }
+      if (message === '接口返回的不是 JSON') return '返回内容不是 JSON：可能是登录页、错误页、鉴权页或接口地址错误';
+      if (message.includes('未找到列表数组')) return '已收到 JSON，但未找到影片列表，请检查“列表路径”字段';
+      if (message.includes('没有可识别的影片')) return '接口返回成功，但没有可播放条目，请检查影片字段、分集格式或过滤规则';
+      return message;
+    }
+
+    function buildSourceDiagnostic(source) {
+      const url = source?.url || '';
+      const normalizedUrl = safeUrl(url);
+      let parsed = null;
+      if (normalizedUrl) {
+        try { parsed = new URL(normalizedUrl); } catch { parsed = null; }
+      }
+      const error = source?.lastError || '暂无错误信息';
+      const lines = [
+        '影视学习库 · 数据源诊断',
+        `生成时间：${formatDate(Date.now())}`,
+        `源名称：${source?.name || '未命名'}`,
+        `源地址：${url || '（空）'}`,
+        `地址协议：${parsed ? parsed.protocol.replace(':', '') : '无法解析'}`,
+        `当前页面：${location.protocol === 'file:' || location.origin === 'null' ? '本地文件（file://）' : location.origin}`,
+        `浏览器环境：${navigator.userAgent}`,
+        `设备网络：${navigator.onLine ? '在线' : '离线'}`,
+        `源状态：${source?.lastStatus || 'unknown'}`,
+        `最近错误：${error}`,
+        `最近检测：${source?.lastLoadedAt ? formatDate(source.lastLoadedAt) : '未检测'}`,
+        '',
+        '排查建议：'
+      ];
+      if (error.includes('CORS') || error.includes('跨域') || error.includes('Failed to fetch') || error.includes('混合内容')) {
+        lines.push(
+          '1. 用手机浏览器直接打开该地址，确认返回的是 JSON，而不是登录页、HTML 错误页或 404。',
+          '2. 如果浏览器能打开但应用内失败，通常是服务器未返回允许跨域读取的 Access-Control-Allow-Origin 响应头。',
+          '3. 如果应用通过 HTTPS 打开，而源地址是 HTTP，会被浏览器拦截；请改用 HTTPS 地址，或部署自己的同源/白名单代理。',
+          '4. 检查证书是否过期、域名是否可访问、手机是否处于内网或代理/VPN 环境。',
+          '5. 若接口需要鉴权，请在服务端配置合法的请求头或鉴权参数，不要把密钥直接写在公开页面中。'
+        );
+      } else if (error.includes('不是 JSON')) {
+        lines.push('接口返回内容不是 JSON，请检查地址是否为登录页、鉴权页、错误页或 HTML 页面。');
+      } else if (error.includes('列表路径')) {
+        lines.push('请检查“列表路径”字段，例如 data.list；可在浏览器中查看实际 JSON 层级。');
+      } else if (error.includes('没有可识别的影片')) {
+        lines.push('接口已返回 JSON，但字段映射或分集格式未匹配。请核对标题、视频地址、列表数组、线路和分集字段。');
+      } else if (error.includes('HTTP 401') || error.includes('HTTP 403')) {
+        lines.push('接口拒绝访问，请检查鉴权参数、访问权限、Token 或来源限制。');
+      } else if (error.includes('HTTP 404')) {
+        lines.push('地址不存在，请检查接口路径、分页参数和域名拼写。');
+      } else if (error.includes('HTTP 429')) {
+        lines.push('接口限流，请降低刷新频率或稍后重试。');
+      } else {
+        lines.push('请先检查网络、地址、HTTPS 证书、接口响应格式和字段映射；仍无法判断时可复制本诊断信息。');
+      }
+      return lines.join('\n');
+    }
+
+    function fetchJSON(url, timeout = 12000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeout);
+      return fetch(url, { signal: controller.signal, headers: { Accept: 'application/json,text/plain,*/*' }, cache: 'no-store' })
+        .then(async response => {
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          const text = await response.text();
+          try { return JSON.parse(text); }
+          catch { throw new Error('接口返回的不是 JSON'); }
+        })
+        .finally(() => clearTimeout(timer));
+    }
+
+    async function loadSource(source, page = 1) {
+      const url = buildSourceUrl(source, page);
+      const payload = await fetchJSON(url);
+      const items = normalizePayload(payload, source);
+      if (!items.length) throw new Error('接口返回成功，但没有可识别的影片');
+
+      if (page === 1) state.movies = state.movies.filter(movie => movie.sourceId !== source.id);
+      const existing = new Map(state.movies.map(movie => [String(movie.id), movie]));
+      items.forEach(item => existing.set(item.id, item));
+      state.movies = Array.from(existing.values());
+
+      const hasMore = computeHasMore(payload, source, items, page);
+      source.lastStatus = 'ok';
+      source.lastError = '';
+      source.lastLoadedAt = Date.now();
+      source.hasMore = hasMore;
+      if (page > 1) state.sourcePage[source.id] = page;
+      return { items, hasMore };
+    }
+
+    function computeHasMore(payload, source, items, page) {
+      if (source.hasMoreField) {
+        const value = getDeep(payload, source.hasMoreField);
+        if (typeof value === 'boolean') return value;
+      }
+      const maxPages = Number(source.maxPages) || 3;
+      const pageSize = Number(source.pageSize) || 0;
+      if (pageSize > 0 && items.length >= pageSize && page < maxPages) return true;
+      if (Array.isArray(items) && items.length >= 20 && page < maxPages) return true;
+      return false;
+    }
+
+    async function loadAllSources(showToast = true) {
+      const enabled = state.sources.filter(s => s.enabled !== false && !s.local);
+      const loadToken = ++state.sourceLoadToken;
+      if (!enabled.length) {
+        state.loadingSources = false;
+        renderHome();
+        return;
+      }
+      state.loadingSources = true;
+      state.loadingMore = false;
+      renderHome();
+      const results = await Promise.allSettled(enabled.map(source => loadSource(source, 1)));
+      if (loadToken !== state.sourceLoadToken) return;
+      results.forEach((result, index) => {
+        const source = enabled[index];
+        if (result.status === 'rejected') {
+          source.lastStatus = 'error';
+          source.lastError = describeSourceError(result.reason, source.url);
+          source.lastLoadedAt = Date.now();
+        }
+      });
+      Store.write(STORAGE_KEYS.sources, state.sources);
+      state.loadingSources = false;
+      if (showToast) {
+        const failed = state.sources.filter(s => s.lastStatus === 'error').length;
+        toast(failed ? `已加载完成，${failed} 个数据源失败` : '数据源刷新完成', failed ? 'error' : 'success');
+      }
+      renderHome();
+      renderSourceSheet();
+    }
+
+    async function loadMoreSources() {
+      const candidates = state.sources.filter(s => s.enabled !== false && !s.local && s.hasMore && (state.sourcePage[s.id] || 1) < (Number(s.maxPages) || 3));
+      if (!candidates.length) return;
+      const loadToken = ++state.sourceLoadToken;
+      state.loadingMore = true;
+      renderHome();
+      await Promise.allSettled(candidates.map(async source => {
+        const next = (state.sourcePage[source.id] || 1) + 1;
+        await loadSource(source, next);
+      }));
+      if (loadToken !== state.sourceLoadToken) return;
+      Store.write(STORAGE_KEYS.sources, state.sources);
+      state.loadingMore = false;
+      renderHome();
+      toast('已加载更多内容');
+    }
+
+    function getMovie(id) {
+      const key = String(id);
+      const movie = state.movies.find(m => String(m.id) === key);
+      if (movie) return movie;
+
+      const live = state.live.find(item => String(item.id) === key);
+      if (live) return { ...live, type: '直播', videoUrl: live.url };
+
+      const favorite = state.favorites.find(item => String(item.id) === key);
+      const history = state.history.find(item => String(item.id) === key);
+      const progress = state.progress[key];
+      const record = favorite || history;
+      if (record && (record.videoUrl || Array.isArray(record.lines) || record.title || progress?.title)) {
+        return {
+          ...record,
+          id: key,
+          title: record.title || progress?.title || '未命名内容',
+          cover: safeUrl(record.cover) || safeUrl(progress?.cover) || '',
+          desc: record.desc || '',
+          videoUrl: safeUrl(record.videoUrl) || '',
+          lines: Array.isArray(record.lines) ? record.lines : []
+        };
+      }
+      if (progress) {
+        return {
+          id: key,
+          title: progress.title || '未命名内容',
+          cover: safeUrl(progress.cover) || '',
+          desc: '',
+          videoUrl: '',
+          lines: []
+        };
+      }
+      return null;
+    }
+
+    function getProgress(id) {
+      return state.progress[String(id)] || null;
+    }
+
+    function saveProgress(movie, currentTime, duration) {
+      if (!state.settings.rememberProgress || !movie || movie.type === '直播') return;
+      const id = String(movie.id);
+      if (!Number.isFinite(currentTime) || currentTime < 2 || (duration && currentTime > duration - 3)) {
+        delete state.progress[id];
+      } else {
+        const lineIndex = Number.isInteger(state.currentLine) ? state.currentLine : 0;
+        const episodeIndex = Number.isInteger(state.currentEpisode) ? state.currentEpisode : 0;
+        const episodeName = movie.lines?.[lineIndex]?.episodes?.[episodeIndex]?.name || '';
+        state.progress[id] = {
+          currentTime,
+          duration: duration || 0,
+          updatedAt: Date.now(),
+          title: movie.title,
+          cover: movie.cover,
+          lineIndex,
+          episodeIndex,
+          episodeName
+        };
+      }
+      Store.write(STORAGE_KEYS.progress, state.progress);
+    }
+
+    function addHistory(movie) {
+      if (!movie || movie.type === '直播') return;
+      const list = state.history.filter(item => String(item.id) !== String(movie.id));
+      list.unshift({ ...movie, lastPlayedAt: Date.now() });
+      state.history = list.slice(0, 300);
+      Store.write(STORAGE_KEYS.history, state.history);
+    }
+
+    function toggleFavorite(movie) {
+      const id = String(movie.id);
+      const exists = state.favorites.some(item => String(item.id) === id);
+      if (exists) {
+        state.favorites = state.favorites.filter(item => String(item.id) !== id);
+        toast('已取消收藏');
+      } else {
+        state.favorites.unshift({ ...movie, favoriteAt: Date.now() });
+        toast('已加入收藏', 'success');
+      }
+      Store.write(STORAGE_KEYS.favorites, state.favorites);
+      renderDetail();
+      renderHistory();
+      renderMine();
+    }
+
+    function pushSearchHistory(keyword) {
+      const q = keyword.trim();
+      if (!q) return;
+      state.searchHistory = [q, ...state.searchHistory.filter(item => item !== q)].slice(0, 10);
+      Store.write(STORAGE_KEYS.searchHistory, state.searchHistory);
+    }
+
+    function filterMovies(keyword = '', category = '主页') {
+      const q = keyword.trim().toLowerCase();
+      return state.movies.filter(movie => {
+        const categoryMatch = category === '主页'
+          || (category === '短剧' ? /短剧|微短剧|短剧/.test(movie.type + movie.title) : String(movie.type).includes(category));
+        const searchMatch = !q || [movie.title, movie.desc, movie.type, movie.year, movie.rating, movie.actors, movie.director].join(' ').toLowerCase().includes(q);
+        return categoryMatch && searchMatch;
+      });
+    }
+
+    function posterCard(movie, options = {}) {
+      const title = String(movie.title || '未命名内容');
+      const initial = esc(title.slice(0, 1));
+      const cover = safeUrl(movie.cover);
+      const badge = options.badge ?? (movie.rating ? esc(movie.rating) : '');
+      const titleHtml = movie.titleHtml || esc(title);
+      return `
+        <article class="poster-card" role="button" tabindex="0" data-action="openDetail" data-id="${esc(movie.id)}" aria-label="打开 ${esc(title)}">
+          <div class="poster poster-fallback" data-initial="${initial}">
+            ${cover ? `<img loading="lazy" decoding="async" src="${cover}" alt="${esc(title)}海报" referrerpolicy="no-referrer" />` : ''}
+            ${badge ? `<span class="poster-badge">${badge}</span>` : ''}
+          </div>
+          <div class="poster-title">${titleHtml}</div>
+          <div class="poster-sub">${esc([movie.type, movie.year].filter(Boolean).join(' · '))}</div>
+        </article>`;
+    }
+
+    function skeletonGrid(count = 6) {
+      return `<div class="grid">${Array.from({ length: count }, () => `
+        <div class="skeleton"><div class="poster"></div><div class="poster-title" style="height:13px;margin-top:9px"></div></div>
+      `).join('')}</div>`;
+    }
+
+    function renderCategoryBar() {
+      $('#categoryBar').innerHTML = CATEGORIES.map(cat => `
+        <button type="button" class="chip ${state.category === cat ? 'active' : ''}" data-action="category" data-category="${esc(cat)}">${esc(cat)}</button>
+      `).join('');
+    }
+
+    function latestResume() {
+      return Object.entries(state.progress)
+        .map(([id, p]) => ({ id, ...p }))
+        .filter(p => p.duration && p.currentTime > 2 && p.currentTime < p.duration - 3)
+        .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0] || null;
+    }
+
+    function updateResumeDock() {
+      const dock = $('#resumeDock');
+      if (!dock) return;
+      const { page } = parseHash();
+      const progress = page === 'home' && state.category === '主页' ? latestResume() : null;
+      const shouldShow = progress && String(progress.id) !== String(state.dismissedResumeId);
+      if (!shouldShow) {
+        dock.classList.remove('show');
+        dock.hidden = true;
+        document.body.removeAttribute('data-resume');
+        return;
+      }
+      const movie = getMovie(progress.id) || { id: progress.id, title: progress.title, cover: progress.cover };
+      const percent = Math.min(100, Math.round(progress.currentTime / progress.duration * 100));
+      const cover = safeUrl(progress.cover || movie.cover);
+      const img = $('#resumeCover');
+      if (cover) {
+        img.src = cover;
+        img.style.display = 'block';
+      } else {
+        img.removeAttribute('src');
+        img.style.display = 'none';
+      }
+      $('#resumeTitle').textContent = `上次看到 ${movie.title || progress.title || '影片'} · ${percent}%`;
+      const main = dock.querySelector('[data-action="resume"]');
+      main.dataset.id = String(progress.id);
+      dock.hidden = false;
+      document.body.dataset.resume = '1';
+      requestAnimationFrame(() => dock.classList.add('show'));
+    }
+
+    function renderHome() {
+      renderCategoryBar();
+      const page = $('#page-home');
+      if (state.loadingSources) {
+        page.innerHTML = `
+          <div class="install-banner">
+            <div><strong>正在加载数据源</strong><p>首次加载可能需要数秒；失败时可检查网络、CORS 或 JSON 地址。</p></div>
+          </div>
+          ${skeletonGrid(9)}`;
+        return;
+      }
+
+      if (state.category !== '主页') {
+        const list = filterMovies('', state.category);
+        const visible = list.slice(0, RENDER_LIMIT);
+        const moreNote = list.length > RENDER_LIMIT ? `<p class="safe-note">当前显示前 ${RENDER_LIMIT} 条，可继续添加分页或使用搜索缩小范围。</p>` : '';
+        page.innerHTML = `
+          <div class="section-head"><h2 class="section-title">${esc(state.category)}</h2><span class="section-more">${list.length} 条</span></div>
+          ${visible.length ? `<div class="grid">${visible.map(m => posterCard(m)).join('')}</div>${moreNote}` : emptyState('暂无内容', '当前分类没有可识别影片，请检查数据源、字段映射或网络连接。', 'refreshSources')}
+          ${loadMoreButton()}
+        `;
+        return;
+      }
+
+      const recommended = state.movies.filter(m => m.cover).slice(0, 12);
+      const historyItems = state.history.map(item => getMovie(item.id)).filter(Boolean).slice(0, 6);
+      const ranked = [...state.movies].filter(m => Number(m.rating) > 0).sort((a, b) => Number(b.rating) - Number(a.rating)).slice(0, 6);
+      const sourceStatus = state.sources.length ? `
+        <div class="card">
+          <div class="section-head" style="margin:0 0 8px">
+            <h2 class="section-title" style="font-size:18px">数据源状态</h2>
+            <button class="section-more" type="button" data-action="openSourceSheet">仓库管理 ›</button>
+          </div>
+          ${state.sources.slice(0, 3).map(source => `
+            <div class="source-row" data-action="openSourceSheet" role="button" tabindex="0">
+              <div class="source-icon">${esc((source.name || '源').slice(0, 1))}</div>
+              <div class="source-main">
+                <div class="source-name">${esc(source.name)}</div>
+                <div class="source-meta" title="${esc(source.lastError || '')}"><span class="status-dot status-${source.lastStatus === 'ok' ? 'ok' : source.lastStatus === 'error' ? 'error' : 'unknown'}"></span>${esc(source.lastStatus === 'ok' ? '已连接' : source.lastStatus === 'error' ? source.lastError || '连接失败' : '未测试')}</div>
+              </div>
+            </div>`).join('')}
+        </div>` : `
+        <div class="install-banner">
+          <div><strong>还没有自定义数据源</strong><p>可先使用内置公开测试视频，或添加你拥有版权的合法 JSON 数据源。</p></div>
+          <button class="btn btn-primary btn-sm" type="button" data-action="openSourceModal">添加</button>
+        </div>`;
+
+      page.innerHTML = `
+        ${sourceStatus}
+        <div class="section-head"><h2 class="section-title">推荐内容</h2><button class="section-more" type="button" data-action="category" data-category="电影">更多 ›</button></div>
+        ${recommended.length ? `<div class="grid">${recommended.map(m => posterCard(m)).join('')}</div>` : emptyState('暂无推荐', '添加合法 JSON 数据源或导入本地文件后，这里会显示海报、评分和分类。', 'importFile')}
+        ${historyItems.length ? `
+          <div class="section-head"><h2 class="section-title">最近观看</h2><button class="section-more" type="button" data-route="history">查看全部 ›</button></div>
+          <div class="grid">${historyItems.map(m => posterCard(m)).join('')}</div>` : ''}
+        ${ranked.length ? `
+          <div class="section-head"><h2 class="section-title">评分榜</h2><button class="section-more" type="button" data-action="category" data-category="电影">更多 ›</button></div>
+          <div class="grid">${ranked.map(m => posterCard(m, { badge: m.rating })).join('')}</div>` : ''}
+        ${loadMoreButton()}
+        <div class="footer">本原型仅用于学习：不内置盗版资源、破解接口或侵权线路。<br>所有外部数据需由你自行确认授权与来源。</div>
+      `;
+    }
+
+    function loadMoreButton() {
+      const hasMore = state.sources.some(s => s.enabled !== false && s.hasMore && (state.sourcePage[s.id] || 1) < (Number(s.maxPages) || 3));
+      if (!hasMore) return '';
+      return `<button class="btn btn-secondary btn-block" style="margin-top:18px" type="button" data-action="loadMore" ${state.loadingMore ? 'disabled' : ''}>${state.loadingMore ? '加载中…' : '加载更多'}</button>`;
+    }
+
+    function emptyState(title, description, action = '') {
+      const actionMap = {
+        refreshSources: ['刷新数据源', 'refreshSources'],
+        importFile: ['导入 JSON', 'importFile'],
+        openSourceModal: ['添加数据源', 'openSourceModal']
+      };
+      const btn = actionMap[action] ? `<button class="btn btn-primary" type="button" data-action="${actionMap[action][1]}">${actionMap[action][0]}</button>` : '';
+      return `<div class="empty"><div class="empty-icon">◌</div><strong>${esc(title)}</strong><p>${esc(description)}</p>${btn}</div>`;
+    }
+
+    function highlight(text, keyword) {
+      const safe = esc(text);
+      const q = esc((keyword || '').trim());
+      if (!q) return safe;
+      return safe.replace(new RegExp(escapeRegExp(q), 'gi'), match => `<mark>${match}</mark>`);
+    }
+
+    function renderSearch() {
+      const q = state.keyword.trim();
+      const page = $('#page-search');
+      if (!q) {
+        const hot = ['电影', '电视剧', '短剧', '纪录片', '动画'];
+        page.innerHTML = `
+          <div class="section-head"><h2 class="section-title">搜索历史</h2>${state.searchHistory.length ? '<button class="section-more" type="button" data-action="clearSearchHistory">清空</button>' : ''}</div>
+          ${state.searchHistory.length ? `<div class="search-history">${state.searchHistory.map(k => `<button class="chip" type="button" data-action="searchKeyword" data-keyword="${esc(k)}">${esc(k)}</button>`).join('')}</div>` : '<p class="safe-note">输入影片名、演员、导演、类型或年份，结果会在本地数据中过滤。</p>'}
+          <div class="section-head"><h2 class="section-title">热门关键词</h2></div>
+          <div class="search-history">${hot.map(k => `<button class="chip" type="button" data-action="searchKeyword" data-keyword="${esc(k)}">${esc(k)}</button>`).join('')}</div>
+        `;
+        return;
+      }
+      const list = filterMovies(q);
+      const visible = list.slice(0, RENDER_LIMIT);
+      const moreNote = list.length > RENDER_LIMIT ? `<p class="safe-note">当前显示前 ${RENDER_LIMIT} 条，请输入更精确的关键词缩小范围。</p>` : '';
+      page.innerHTML = `
+        <div class="section-head"><h2 class="section-title">“${esc(q)}” 的结果</h2><span class="section-more">${list.length} 条</span></div>
+        ${visible.length ? `<div class="grid">${visible.map(m => posterCard({ ...m, titleHtml: highlight(m.title, q) })).join('')}</div>${moreNote}` : emptyState('没有找到匹配内容', '可以尝试更换关键词，或检查数据源是否成功加载。')}
+      `;
+    }
+
+    function renderLive() {
+      const groups = ['全部', ...Array.from(new Set(state.live.map(item => item.group || '默认')))];
+      const active = state.liveGroup || '全部';
+      const list = state.live.filter(item => active === '全部' || (item.group || '默认') === active);
+      $('#page-live').innerHTML = `
+        <div class="section-head"><h2 class="section-title">直播频道</h2><button class="section-more" type="button" data-action="openLiveModal">添加频道</button></div>
+        <div class="category-bar">${groups.map(g => `<button class="chip ${active === g ? 'active' : ''}" type="button" data-action="liveGroup" data-group="${esc(g)}">${esc(g)}</button>`).join('')}</div>
+        ${list.length ? `<div class="live-grid">${list.map(item => `
+          <article class="live-card" role="button" tabindex="0" data-action="openLive" data-id="${esc(item.id)}">
+            <div class="live-cover">${safeUrl(item.cover) ? `<img src="${safeUrl(item.cover)}" alt="" style="width:100%;height:100%;object-fit:cover" referrerpolicy="no-referrer">` : '📡'}</div>
+            <div class="live-body"><div class="live-title">${esc(item.name)}</div><div class="live-meta">${esc(item.group || '默认分组')}</div></div>
+          </article>`).join('')}</div>` : emptyState('暂无直播频道', '可添加你拥有授权或公开可访问的 M3U/M3U8 地址。', 'openLiveModal')}
+      `;
+    }
+
+    function renderShort() {
+      const list = filterMovies('', '短剧');
+      $('#page-short').innerHTML = `
+        <div class="section-head"><h2 class="section-title">短剧专区</h2><span class="section-more">${list.length} 部</span></div>
+        ${list.length ? `<div class="grid">${list.map(m => posterCard(m)).join('')}</div>` : emptyState('暂无短剧数据', '在合法 JSON 的类型字段中填写“短剧”“微短剧”等，或导入包含短剧的本地 JSON。')}
+      `;
+    }
+
+    function renderHistory() {
+      const tab = state.historyTab;
+      const items = tab === 'favorites' ? state.favorites : state.history;
+      $('#page-history').innerHTML = `
+        <div class="section-head"><h2 class="section-title">历史与收藏</h2><button class="section-more" type="button" data-action="exportData">导出数据</button></div>
+        <div class="category-bar">
+          <button class="chip ${tab === 'history' ? 'active' : ''}" type="button" data-action="historyTab" data-tab="history">观看历史</button>
+          <button class="chip ${tab === 'favorites' ? 'active' : ''}" type="button" data-action="historyTab" data-tab="favorites">我的收藏</button>
+        </div>
+        ${items.length ? items.map(item => {
+          const progress = getProgress(item.id);
+          const resolved = getMovie(item.id) || {};
+          const title = item.title || resolved.title || progress?.title || '未命名内容';
+          const cover = safeUrl(item.cover || resolved.cover || progress?.cover);
+          const percent = progress?.duration ? Math.min(100, Math.round(progress.currentTime / progress.duration * 100)) : 0;
+          return `
+            <div class="history-item">
+              <div class="poster poster-fallback" role="button" tabindex="0" data-action="openDetail" data-id="${esc(item.id)}" data-initial="${esc(title.slice(0, 1))}">
+                ${cover ? `<img src="${cover}" alt="" referrerpolicy="no-referrer">` : ''}
+              </div>
+              <div class="history-info" role="button" tabindex="0" data-action="openDetail" data-id="${esc(item.id)}">
+                <div class="history-title">${esc(title)}</div>
+                <div class="history-sub">${tab === 'favorites' ? `收藏于 ${formatDate(item.favoriteAt)}` : `${formatDate(item.lastPlayedAt)}${percent ? ` · 已看 ${percent}%` : ''}`}</div>
+                ${percent ? `<div class="progress-track"><div class="progress-fill" style="width:${percent}%"></div></div>` : ''}
+              </div>
+              <div class="history-actions">
+                <button class="btn btn-primary btn-sm" type="button" data-action="${tab === 'favorites' ? 'resume' : 'resume'}" data-id="${esc(item.id)}">${tab === 'favorites' ? '播放' : '继续'}</button>
+                <button class="history-delete" type="button" aria-label="删除" data-action="remove${tab === 'favorites' ? 'Favorite' : 'History'}" data-id="${esc(item.id)}">×</button>
+              </div>
+            </div>`;
+        }).join('') : emptyState(tab === 'favorites' ? '还没有收藏' : '还没有观看记录', '播放影片后，进度和历史会自动保存在当前浏览器。')}
+      `;
+    }
+
+    function renderMine() {
+      const settings = state.settings;
+      const sourceCount = state.sources.length;
+      const enabledCount = state.sources.filter(s => s.enabled !== false).length;
+      $('#page-mine').innerHTML = `
+        <div class="section-head"><h2 class="section-title">我的</h2></div>
+        <div class="stats-grid">
+          <div class="stat"><b>${state.favorites.length}</b><span>收藏</span></div>
+          <div class="stat"><b>${state.history.length}</b><span>历史</span></div>
+          <div class="stat"><b>${sourceCount}</b><span>数据源</span></div>
+        </div>
+        <div class="card" style="margin-top:14px">
+          <div class="setting-row"><div><div class="setting-label">外观主题</div><div class="setting-desc">跟随系统、深色或浅色</div></div>
+            <select id="themeSelect" style="width:120px"><option value="auto" ${settings.theme === 'auto' ? 'selected' : ''}>跟随系统</option><option value="dark" ${settings.theme === 'dark' ? 'selected' : ''}>深色</option><option value="light" ${settings.theme === 'light' ? 'selected' : ''}>浅色</option></select>
+          </div>
+          <div class="setting-row"><div><div class="setting-label">自动播放</div><div class="setting-desc">进入详情后自动尝试播放</div></div><label class="switch"><input type="checkbox" data-setting="autoplay" ${settings.autoplay ? 'checked' : ''}><span></span></label></div>
+          <div class="setting-row"><div><div class="setting-label">记忆播放进度</div><div class="setting-desc">保存当前浏览器的播放位置</div></div><label class="switch"><input type="checkbox" data-setting="rememberProgress" ${settings.rememberProgress ? 'checked' : ''}><span></span></label></div>
+          <div class="setting-row"><div><div class="setting-label">播放结束自动下一集</div><div class="setting-desc">存在多个分集时自动切换</div></div><label class="switch"><input type="checkbox" data-setting="autoNext" ${settings.autoNext ? 'checked' : ''}><span></span></label></div>
+          <div class="setting-row"><div><div class="setting-label">启用 HLS.js</div><div class="setting-desc">浏览器不支持原生 M3U8 时动态加载</div></div><label class="switch"><input type="checkbox" data-setting="hls" ${settings.hls ? 'checked' : ''}><span></span></label></div>
+          <div class="setting-row"><div><div class="setting-label">字幕轨道</div><div class="setting-desc">数据源提供字幕地址时显示字幕</div></div><label class="switch"><input type="checkbox" data-setting="subtitle" ${settings.subtitle ? 'checked' : ''}><span></span></label></div>
+          <div class="setting-row"><div><div class="setting-label">默认倍速</div><div class="setting-desc">新播放页面使用该速度</div></div>
+            <select id="rateSelect" style="width:120px">${[0.75, 1, 1.25, 1.5, 2].map(rate => `<option value="${rate}" ${Number(settings.playbackRate) === rate ? 'selected' : ''}>${rate}x</option>`).join('')}</select>
+          </div>
+        </div>
+        <div class="card" style="margin-top:12px">
+          <div class="section-head" style="margin:0 0 10px"><h2 class="section-title" style="font-size:18px">数据与存储</h2></div>
+          <div style="display:grid;gap:10px">
+            <button class="btn btn-secondary btn-block" type="button" data-action="openSourceSheet">仓库管理（${enabledCount}/${sourceCount} 启用）</button>
+            <button class="btn btn-secondary btn-block" type="button" data-action="exportData">导出全部本地数据</button>
+            <button class="btn btn-secondary btn-block" type="button" data-action="importFile">导入备份或 JSON</button>
+            <button class="btn btn-danger btn-block" type="button" data-action="resetAll">清空本地数据</button>
+          </div>
+        </div>
+        <div class="card" style="margin-top:12px">
+          <div class="section-head" style="margin:0 0 10px"><h2 class="section-title" style="font-size:18px">PWA 与兼容</h2></div>
+          <p class="safe-note">iOS 需用 Safari 打开并通过“分享 → 添加到主屏幕”安装；安卓 Chrome 可使用“安装应用”。局域网 HTTP 可测试页面，但 Service Worker、离线缓存和安装提示通常要求 HTTPS 或 localhost。</p>
+          <button class="btn btn-primary btn-block" type="button" data-action="installPWA" style="margin-top:12px">安装到主屏幕</button>
+        </div>
+        <div class="footer">版本 v${APP_VERSION}.0 · 合法学习原型<br>不提供盗版影视、网盘解析、破解接口或侵权资源。</div>
+      `;
+    }
+
+    function renderDetail() {
+      const movie = state.current;
+      const page = $('#page-detail');
+      if (!movie) {
+        page.innerHTML = emptyState('未找到内容', '该影片可能已被删除，或当前浏览器数据不完整。');
+        return;
+      }
+      const progress = getProgress(movie.id);
+      const percent = progress?.duration ? Math.min(100, Math.round(progress.currentTime / progress.duration * 100)) : 0;
+      const isFav = state.favorites.some(item => String(item.id) === String(movie.id));
+      const lines = movie.lines || [];
+      const lineIndex = Math.min(state.currentLine, Math.max(0, lines.length - 1));
+      const currentLine = lines[lineIndex] || { episodes: [] };
+      const episodeIndex = Math.min(state.currentEpisode, Math.max(0, currentLine.episodes.length - 1));
+      const episode = currentLine.episodes?.[episodeIndex];
+      const playUrl = episode?.url || movie.videoUrl;
+      const hasAnyPlayable = !!movie.videoUrl || lines.some(line => Array.isArray(line.episodes) && line.episodes.some(ep => safeUrl(ep?.url)));
+
+      page.innerHTML = `
+        <div class="detail-hero">
+          <img src="${safeUrl(movie.cover) || ''}" alt="" decoding="async" referrerpolicy="no-referrer" style="${safeUrl(movie.cover) ? '' : 'display:none'}">
+          <div class="detail-hero-inner">
+            <div class="poster poster-fallback" data-initial="${esc(String(movie.title).slice(0, 1))}">
+              ${safeUrl(movie.cover) ? `<img src="${safeUrl(movie.cover)}" alt="${esc(movie.title)}" referrerpolicy="no-referrer">` : ''}
+            </div>
+            <h1 class="detail-title">${esc(movie.title)}</h1>
+            <div class="meta-row">
+              ${movie.rating ? `<span class="meta-pill">★ ${esc(movie.rating)}</span>` : ''}
+              ${movie.year ? `<span class="meta-pill">${esc(movie.year)}</span>` : ''}
+              <span class="meta-pill">${esc(movie.type)}</span>
+            </div>
+            ${movie.director ? `<p class="detail-line"><b>导演：</b>${esc(movie.director)}</p>` : ''}
+            ${movie.actors ? `<p class="detail-line"><b>主演：</b>${esc(movie.actors)}</p>` : ''}
+            <p class="desc" id="detailDesc">${esc(movie.desc || '暂无简介')}</p>
+            <button class="btn btn-ghost btn-sm" type="button" data-action="toggleDesc" style="margin-top:6px">展开简介</button>
+          </div>
+        </div>
+        <div class="detail-actions">
+          <button class="btn btn-primary" type="button" data-action="playCurrent" data-id="${esc(movie.id)}" ${hasAnyPlayable ? '' : 'disabled'}>${hasAnyPlayable ? (progress ? `继续播放 ${percent}%` : '播放') : '暂无可用地址'}</button>
+          <button class="btn btn-secondary" type="button" data-action="toggleFavorite" data-id="${esc(movie.id)}">${isFav ? '已收藏' : '收藏'}</button>
+          <button class="btn btn-secondary" type="button" data-action="shareMovie" data-id="${esc(movie.id)}">分享</button>
+        </div>
+        ${playUrl ? `<div class="card"><div class="setting-row"><div><div class="setting-label">播放地址</div><div class="setting-desc">${esc(playUrl)}</div></div><button class="btn btn-secondary btn-sm" type="button" data-action="copyUrl" data-url="${esc(playUrl)}">复制</button></div></div>` : ''}
+        ${lines.length ? `
+          <div class="section-head"><h2 class="section-title">线路与分集</h2><span class="section-more">${lines.length} 条线路</span></div>
+          <div class="line-tabs">${lines.map((line, i) => `<button class="line-tab ${i === lineIndex ? 'active' : ''}" type="button" data-action="selectLine" data-line="${i}">${esc(line.name)}</button>`).join('')}</div>
+          <div class="episode-grid">${currentLine.episodes.map((ep, i) => `
+            <button class="episode-btn ${i === episodeIndex ? 'active' : ''}" type="button" data-action="selectEpisode" data-line="${lineIndex}" data-episode="${i}" title="${esc(ep.name)}">${esc(ep.name)}</button>
+          `).join('')}</div>` : ''}
+        ${progress ? `
+          <div class="card" style="margin-top:14px">
+            <div class="setting-label">上次观看</div>
+            <div class="setting-desc">${formatTime(progress.currentTime)} / ${formatTime(progress.duration)} · ${percent}%</div>
+            <div class="progress-track"><div class="progress-fill" style="width:${percent}%"></div></div>
+          </div>` : ''}
+      `;
+    }
+
+    function renderPlay() {
+      const movie = state.current;
+      const page = $('#page-play');
+      if (!movie) {
+        page.innerHTML = emptyState('无法播放', '请从详情页选择影片。');
+        return;
+      }
+      const lines = movie.lines || [];
+      const lineIndex = clamp(state.currentLine, 0, Math.max(0, lines.length - 1));
+      const line = lines[lineIndex] || { episodes: [] };
+      const episodeIndex = clamp(state.currentEpisode, 0, Math.max(0, line.episodes.length - 1));
+      const episode = line.episodes[episodeIndex];
+      const url = episode?.url || movie.videoUrl || movie.url;
+      state.videoError = false;
+
+      page.innerHTML = `
+        <div class="section-head">
+          <button class="btn btn-secondary btn-sm" type="button" data-action="backDetail">‹ 详情</button>
+          <h2 class="section-title" style="font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(movie.title)}</h2>
+        </div>
+        <div class="player-shell">
+          <video id="videoPlayer" playsinline webkit-playsinline controls preload="metadata" poster="${safeUrl(movie.cover) || ''}"></video>
+          <div class="player-error" id="playerError">
+            <div><strong>视频加载失败</strong><p>可能是地址不可用、跨域限制、格式不支持或网络中断。</p>
+            <button class="btn btn-primary btn-sm" type="button" data-action="retryPlay">重试</button>
+            <button class="btn btn-secondary btn-sm" type="button" data-action="copyUrl" data-url="${esc(url || '')}">复制地址</button></div>
+          </div>
+        </div>
+        <div class="player-controls">
+          <button class="btn btn-secondary" type="button" data-action="changeRate">倍速 <span id="rateLabel">${state.settings.playbackRate}x</span></button>
+          <button class="btn btn-secondary" type="button" data-action="pip">画中画</button>
+          <button class="btn btn-secondary" type="button" data-action="fullscreen">全屏</button>
+          ${line.episodes.length > 1 ? `<button class="btn btn-primary" type="button" data-action="nextEpisode">下一集</button>` : ''}
+        </div>
+        ${lines.length ? `
+          <div class="section-head"><h2 class="section-title" style="font-size:17px">${esc(line.name)}</h2></div>
+          <div class="episode-grid">${line.episodes.map((ep, i) => `<button class="episode-btn ${i === episodeIndex ? 'active' : ''}" type="button" data-action="playEpisode" data-line="${lineIndex}" data-episode="${i}">${esc(ep.name)}</button>`).join('')}</div>
+        ` : ''}
+        <div class="card" style="margin-top:14px">
+          <div class="setting-label">播放信息</div>
+          <div class="setting-desc">${esc(episode?.name || '默认播放地址')} · ${esc(movie.type || '影视')}${movie.year ? ` · ${esc(movie.year)}` : ''}</div>
+        </div>
+      `;
+      initPlayer(url, movie, lineIndex, episodeIndex);
+    }
+
+    function loadHlsScript() {
+      if (window.Hls) return Promise.resolve();
+      if (state.hlsScriptPromise) return state.hlsScriptPromise;
+      state.hlsScriptPromise = new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js';
+        script.async = true;
+        script.onload = resolve;
+        script.onerror = () => reject(new Error('HLS.js 加载失败'));
+        document.head.appendChild(script);
+      });
+      return state.hlsScriptPromise;
+    }
+
+    function initPlayer(url, movie, lineIndex, episodeIndex) {
+      const video = $('#videoPlayer');
+      state.videoEl = video;
+      if (!video || !url) {
+        showPlayerError(true);
+        return;
+      }
+      destroyHls();
+      state.hlsRecoveries = 0;
+      video.src = url;
+      video.playbackRate = Number(state.settings.playbackRate) || 1;
+
+      if (state.settings.subtitle) {
+        const subtitleUrl = safeUrl(movie.subtitle)
+          || safeUrl(movie.lines?.[lineIndex]?.subtitle)
+          || safeUrl(movie.lines?.[lineIndex]?.episodes?.[episodeIndex]?.subtitle);
+        if (subtitleUrl) {
+          const track = document.createElement('track');
+          track.kind = 'subtitles';
+          track.label = '字幕';
+          track.src = subtitleUrl;
+          track.mode = 'showing';
+          video.appendChild(track);
+        }
+      }
+
+      const useHls = state.settings.hls && /\.m3u8(\?|#|$)/i.test(url) && video.canPlayType('application/vnd.apple.mpegurl') === '';
+      if (useHls) {
+        loadHlsScript().then(() => {
+          if (!window.Hls || !state.videoEl) return;
+          const hls = new Hls({ enableWorker: true, lowLatencyMode: true });
+          state.hls = hls;
+          hls.loadSource(url);
+          hls.attachMedia(video);
+          hls.on(Hls.Events.MANIFEST_PARSED, () => { if (state.settings.autoplay) video.play().catch(() => {}); });
+          hls.on(Hls.Events.ERROR, (_event, data) => {
+            if (!data.fatal) return;
+            state.hlsRecoveries += 1;
+            if (state.hlsRecoveries <= 2 && data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+              hls.startLoad();
+            } else if (state.hlsRecoveries <= 2 && data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+              hls.recoverMediaError();
+            } else {
+              showPlayerError(true);
+            }
+          });
+        }).catch(() => showPlayerError(true));
+      } else if (state.settings.autoplay) {
+        video.play().catch(() => {});
+      }
+
+      video.addEventListener('loadedmetadata', resumeOnReady);
+      video.addEventListener('canplay', resumeOnReady);
+      video.addEventListener('timeupdate', onTimeUpdate);
+      video.addEventListener('pause', onPauseSave);
+      video.addEventListener('ended', onEnded);
+      video.addEventListener('error', onVideoError);
+    }
+
+    function resumeOnReady() {
+      const video = state.videoEl;
+      const target = Number(state.pendingResumeTime);
+      if (!video || !Number.isFinite(target) || target <= 2) return;
+      if (Number.isFinite(video.duration) && video.duration > 0) {
+        try {
+          video.currentTime = Math.min(target, Math.max(0, video.duration - 1));
+          state.pendingResumeTime = 0;
+        } catch {}
+      }
+    }
+
+    function onVideoError() {
+      showPlayerError(true);
+    }
+
+    function onTimeUpdate() {
+      const video = state.videoEl;
+      if (!video || !state.current) return;
+      const now = Date.now();
+      if (now - state.lastSaveAt > 5000) {
+        state.lastSaveAt = now;
+        saveProgress(state.current, video.currentTime, video.duration);
+      }
+    }
+
+    function onPauseSave() {
+      const video = state.videoEl;
+      if (video && state.current) saveProgress(state.current, video.currentTime, video.duration);
+    }
+
+    function goNextEpisode() {
+      const line = state.current?.lines?.[state.currentLine];
+      const next = state.currentEpisode + 1;
+      if (!line?.episodes?.length || next >= line.episodes.length) {
+        toast('已经是本线路最后一集');
+        return;
+      }
+      state.pendingResumeTime = 0;
+      navigate(`#/play/${encodeURIComponent(state.current.id)}?line=${state.currentLine}&episode=${next}`);
+    }
+
+    function onEnded() {
+      const video = state.videoEl;
+      if (video && state.current) saveProgress(state.current, video.duration, video.duration);
+      if (state.settings.autoNext) goNextEpisode();
+    }
+
+    function showPlayerError(show) {
+      const el = $('#playerError');
+      if (el) el.classList.toggle('show', show);
+      state.videoError = show;
+    }
+
+    function destroyHls() {
+      if (state.hls) {
+        try { state.hls.destroy(); } catch {}
+        state.hls = null;
+      }
+    }
+
+    function destroyPlayer() {
+      destroyHls();
+      const video = state.videoEl;
+      if (video) {
+        try {
+          video.pause();
+          video.removeEventListener('loadedmetadata', resumeOnReady);
+          video.removeEventListener('canplay', resumeOnReady);
+          video.removeEventListener('timeupdate', onTimeUpdate);
+          video.removeEventListener('pause', onPauseSave);
+          video.removeEventListener('ended', onEnded);
+          video.removeEventListener('error', onVideoError);
+          video.removeAttribute('src');
+          video.load();
+        } catch {}
+      }
+      state.videoEl = null;
+      state.current = null;
+      state.currentLine = 0;
+      state.currentEpisode = 0;
+      state.hlsRecoveries = 0;
+      state.videoError = false;
+    }
+
+    function renderSourceGroups() {
+      const groups = ['全部', ...Array.from(new Set(state.sources.map(s => s.group || '默认')))];
+      if (!groups.includes(state.sourceGroup)) state.sourceGroup = '全部';
+      $('#sourceGroups').innerHTML = groups.map(group => `
+        <button class="group-item ${state.sourceGroup === group ? 'active' : ''}" type="button" data-action="sourceGroup" data-group="${esc(group)}">${esc(group)}</button>
+      `).join('');
+    }
+
+    function renderSourceList() {
+      const list = state.sources.filter(s => state.sourceGroup === '全部' || (s.group || '默认') === state.sourceGroup);
+      $('#sourceList').innerHTML = list.length ? list.map(source => {
+        const statusText = source.lastStatus === 'ok' ? '已连接' : source.lastStatus === 'error' ? source.lastError || '连接失败' : '未测试';
+        const initial = esc((source.name || '源').slice(0, 1));
+        return `
+        <div class="source-swipe" data-source-id="${esc(source.id)}">
+          <div class="source-swipe-actions">
+            <button class="mini-btn" type="button" aria-label="编辑" data-action="editSource" data-id="${esc(source.id)}">✎</button>
+            <button class="mini-btn" type="button" aria-label="删除" data-action="deleteSource" data-id="${esc(source.id)}">🗑</button>
+          </div>
+          <div class="source-swipe-body" data-source-id="${esc(source.id)}">
+            <div class="source-row" style="margin-top:0;border:0;border-radius:0;background:transparent">
+              <div class="source-icon">${initial}</div>
+              <div class="source-main">
+                <div class="source-name">${esc(source.name)} ${source.enabled === false ? '<span class="meta-pill" style="font-size:10px">已停用</span>' : ''}</div>
+                <div class="source-meta" title="${esc(source.lastError || '')}"><span class="status-dot status-${source.lastStatus === 'ok' ? 'ok' : source.lastStatus === 'error' ? 'error' : 'unknown'}"></span>${esc(statusText)}</div>
+                <div class="source-meta" style="margin-top:3px">${esc(source.url)}</div>
+              </div>
+              <div class="source-actions">
+                ${source.lastStatus === 'error' ? `<button class="mini-btn" type="button" aria-label="查看诊断" data-action="diagnoseSource" data-id="${esc(source.id)}">!</button>` : ''}
+                <button class="mini-btn" type="button" aria-label="复制地址" data-action="copySource" data-id="${esc(source.id)}">⧉</button>
+                ${source.local ? '<button class="mini-btn" type="button" aria-label="本地文件" disabled>📄</button>' : `<button class="mini-btn" type="button" aria-label="测试" data-action="testSource" data-id="${esc(source.id)}">↻</button>`}
+                <button class="mini-btn" type="button" aria-label="启用或停用" data-action="toggleSourceEnabled" data-id="${esc(source.id)}">${source.enabled === false ? '○' : '●'}</button>
+              </div>
+            </div>
+          </div>
+        </div>`;
+      }).join('') : emptyState('暂无数据源', '点击“添加”，填入你自己的合法 JSON 接口；也可以导入本地 JSON 备份。', 'openSourceModal');
+    }
+
+    function renderSourceSheet() {
+      renderSourceGroups();
+      renderSourceList();
+    }
+
+    function openSourceModal(id) {
+      const source = id ? state.sources.find(item => item.id === id) : null;
+      $('#sourceModalTitle').textContent = source ? '编辑数据源' : '添加 JSON 数据源';
+      $('#sourceForm').reset();
+      $('#sourceId').value = source?.id || '';
+      $('#sourceName').value = source?.name || '';
+      $('#sourceUrl').value = source?.url || '';
+      $('#sourceUrl').disabled = Boolean(source?.local);
+      $('#reimportLocalBtn').hidden = !source?.local;
+      $('#reimportLocalBtn').dataset.id = source?.id || '';
+      $('#sourceGroup').value = source?.group || '默认';
+      $('#sourcePageParam').value = source?.pageParam || 'page';
+      $('#titleField').value = source?.titleField || 'title';
+      $('#videoField').value = source?.videoField || 'videoUrl';
+      $('#coverField').value = source?.coverField || 'cover';
+      $('#typeField').value = source?.typeField || 'type';
+      $('#yearField').value = source?.yearField || 'year';
+      $('#ratingField').value = source?.ratingField || 'rating';
+      $('#descField').value = source?.descField || 'desc';
+      $('#episodesField').value = source?.episodesField || 'episodes';
+      $('#linesField').value = source?.linesField || 'lines';
+      $('#subtitleField').value = source?.subtitleField || 'subtitle';
+      $('#listPath').value = source?.listPath || 'data.list';
+      $('#maxPages').value = source?.maxPages || 3;
+      $('#sourceEnabled').checked = source ? source.enabled !== false : true;
+      openModal('sourceModal');
+    }
+
+    function saveSource(event) {
+      event.preventDefault();
+      const id = $('#sourceId').value;
+      const data = {
+        name: $('#sourceName').value.trim(),
+        url: $('#sourceUrl').value.trim(),
+        group: $('#sourceGroup').value.trim() || '默认',
+        pageParam: $('#sourcePageParam').value.trim() || 'page',
+        titleField: $('#titleField').value.trim() || 'title',
+        videoField: $('#videoField').value.trim() || 'videoUrl',
+        coverField: $('#coverField').value.trim() || 'cover',
+        typeField: $('#typeField').value.trim() || 'type',
+        yearField: $('#yearField').value.trim() || 'year',
+        ratingField: $('#ratingField').value.trim() || 'rating',
+        descField: $('#descField').value.trim() || 'desc',
+        episodesField: $('#episodesField').value.trim() || 'episodes',
+        linesField: $('#linesField').value.trim() || 'lines',
+        subtitleField: $('#subtitleField').value.trim() || 'subtitle',
+        listPath: $('#listPath').value.trim() || 'data.list',
+        maxPages: clamp(Number($('#maxPages').value) || 3, 1, 20),
+        enabled: $('#sourceEnabled').checked
+      };
+      const existing = id ? state.sources.find(s => s.id === id) : null;
+      if (existing?.local) {
+        data.url = existing.url;
+        data.local = true;
+        data.fileName = existing.fileName || '';
+      } else {
+        data.url = safeUrl(data.url);
+      }
+      if (!data.name || !data.url) return toast('名称和地址不能为空', 'error');
+      if (!existing?.local && !data.url) return toast('地址必须是合法的 http/https 地址', 'error');
+      if (existing) Object.assign(existing, data);
+      else state.sources.push({ id: uid('src'), ...data, lastStatus: 'unknown', lastError: '', lastLoadedAt: 0, hasMore: false });
+      Store.write(STORAGE_KEYS.sources, state.sources);
+      closeModal('sourceModal');
+      renderSourceSheet();
+      renderHome();
+      if (location.protocol === 'https:' && data.url.startsWith('http:')) {
+        toast('已保存，但 HTTPS 页面可能拦截该 HTTP 接口', 'error');
+      } else {
+        toast('数据源已保存', 'success');
+      }
+      if (data.enabled !== false) loadAllSources(false);
+    }
+
+    function openLiveModal(id) {
+      const live = id ? state.live.find(item => item.id === id) : null;
+      $('#liveModalTitle').textContent = live ? '编辑直播频道' : '添加合法直播频道';
+      $('#liveForm').reset();
+      $('#liveId').value = live?.id || '';
+      $('#liveName').value = live?.name || '';
+      $('#liveUrl').value = live?.url || '';
+      $('#liveGroup').value = live?.group || '默认';
+      $('#liveCover').value = live?.cover || '';
+      openModal('liveModal');
+    }
+
+    function saveLive(event) {
+      event.preventDefault();
+      const id = $('#liveId').value;
+      const data = {
+        name: $('#liveName').value.trim(),
+        url: $('#liveUrl').value.trim(),
+        group: $('#liveGroup').value.trim() || '默认',
+        cover: safeUrl($('#liveCover').value.trim())
+      };
+      if (!data.name || !safeUrl(data.url)) return toast('频道名称和合法地址不能为空', 'error');
+      const existing = id ? state.live.find(item => item.id === id) : null;
+      if (existing) Object.assign(existing, data);
+      else state.live.push({ id: uid('live'), ...data });
+      Store.write(STORAGE_KEYS.live, state.live);
+      closeModal('liveModal');
+      renderLive();
+      toast('直播频道已保存', 'success');
+    }
+
+    function importFile(file) {
+      if (!file) return;
+      const replaceId = state.pendingImportSourceId;
+      state.pendingImportSourceId = null;
+      if (file.size > 10 * 1024 * 1024) {
+        toast('文件过大，请导入 10MB 以内的 JSON', 'error');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const payload = JSON.parse(String(reader.result));
+          if (payload.app === 'legal-video-pwa' && payload.data) {
+            const data = payload.data;
+            if (Array.isArray(data.sources)) state.sources = sanitizeSources(mergeSources(state.sources, data.sources));
+            if (Array.isArray(data.live)) state.live = sanitizeLive(mergeLive(state.live, data.live));
+            if (Array.isArray(data.favorites)) state.favorites = sanitizeIdRecords(data.favorites);
+            if (Array.isArray(data.history)) state.history = sanitizeIdRecords(data.history);
+            if (data.progress) state.progress = sanitizeProgress(data.progress);
+            if (Array.isArray(data.searchHistory)) state.searchHistory = sanitizeStringList(data.searchHistory);
+            if (Array.isArray(data.localMovies)) state.localMovies = sanitizeMovieList(data.localMovies);
+            if (data.settings && typeof data.settings === 'object') state.settings = sanitizeSettings({ ...DEFAULT_SETTINGS, ...data.settings });
+            rebuildMovies();
+            Object.values(STORAGE_KEYS).forEach(key => {
+              if (key === STORAGE_KEYS.meta) return;
+              Store.write(key, state[key] ?? Store.read(key, null));
+            });
+            applyTheme();
+            toast('备份导入完成，正在刷新', 'success');
+            setTimeout(() => location.reload(), 800);
+            return;
+          }
+          if (Array.isArray(payload.sources)) {
+            state.sources = sanitizeSources(mergeSources(state.sources, payload.sources));
+            Store.write(STORAGE_KEYS.sources, state.sources);
+            renderSourceSheet();
+            loadAllSources();
+            toast('已导入数据源', 'success');
+            return;
+          }
+          if (Array.isArray(payload) || typeof payload === 'object') {
+            const oldSource = replaceId ? state.sources.find(item => item.id === replaceId) : null;
+            const sourceId = oldSource?.id || localFileId(file);
+            const source = {
+              ...(oldSource || {}),
+              id: sourceId,
+              name: oldSource?.name || file.name.replace(/\.json$/i, ''),
+              url: '本地文件：' + file.name,
+              fileName: file.name,
+              local: true,
+              group: oldSource?.group || '本地导入',
+              listPath: oldSource?.listPath || (Array.isArray(payload) ? '' : 'data.list'),
+              titleField: oldSource?.titleField || 'title',
+              videoField: oldSource?.videoField || 'videoUrl',
+              coverField: oldSource?.coverField || 'cover',
+              typeField: oldSource?.typeField || 'type',
+              yearField: oldSource?.yearField || 'year',
+              ratingField: oldSource?.ratingField || 'rating',
+              descField: oldSource?.descField || 'desc',
+              episodesField: oldSource?.episodesField || 'episodes',
+              linesField: oldSource?.linesField || 'lines',
+              subtitleField: oldSource?.subtitleField || 'subtitle',
+              pageParam: oldSource?.pageParam || 'page',
+              maxPages: 1,
+              enabled: oldSource?.enabled !== false,
+              lastStatus: 'ok',
+              lastError: '',
+              lastLoadedAt: Date.now()
+            };
+            const items = normalizePayload(payload, source);
+            if (!items.length) throw new Error('文件中没有可识别的影片');
+            state.localMovies = state.localMovies.filter(movie => movie.sourceId !== sourceId);
+            state.localMovies.push(...items);
+            state.sources = state.sources.filter(item => item.id !== sourceId);
+            state.sources.push(source);
+            rebuildMovies();
+            Store.write(STORAGE_KEYS.localMovies, state.localMovies);
+            Store.write(STORAGE_KEYS.sources, state.sources);
+            closeModal('sourceModal');
+            renderSourceSheet();
+            route();
+            toast(`已${oldSource ? '替换' : '导入'} ${items.length} 条本地数据`, 'success');
+          }
+        } catch (error) {
+          console.error(error);
+          toast('JSON 解析失败：' + (error.message || '文件格式不正确'), 'error');
+        }
+      };
+      reader.onerror = () => toast('文件读取失败', 'error');
+      reader.readAsText(file);
+    }
+
+    function localFileId(file) {
+      const raw = `${file.name}|${file.size}|${file.lastModified}`;
+      let hash = 2166136261;
+      for (let i = 0; i < raw.length; i += 1) {
+        hash ^= raw.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+      }
+      return `local-${(hash >>> 0).toString(36)}`;
+    }
+
+    function mergeSources(existing, incoming) {
+      const map = new Map(existing.map(s => [String(s.id || s.url), s]));
+      incoming.forEach(item => {
+        if (!item || (!item.local && !safeUrl(item.url))) return;
+        const id = item.id || uid('src');
+        map.set(String(id), { ...item, id, enabled: item.enabled !== false });
+      });
+      return Array.from(map.values());
+    }
+
+    function mergeLive(existing, incoming) {
+      const map = new Map(existing.map(item => [String(item.id || item.url), item]));
+      incoming.forEach(item => {
+        if (!item || !item.url || !safeUrl(item.url)) return;
+        const id = item.id || uid('live');
+        map.set(String(id), { ...item, id });
+      });
+      return Array.from(map.values());
+    }
+
+    function sanitizeMovieList(list) {
+      if (!Array.isArray(list)) return [];
+      return list.filter(item => item && typeof item === 'object' && item.id !== undefined && item.id !== null)
+        .map(item => {
+          const lines = Array.isArray(item.lines) ? item.lines.map(line => ({
+            ...line,
+            name: String(line?.name || '线路'),
+            episodes: Array.isArray(line?.episodes) ? line.episodes.map(ep => ({
+              ...ep,
+              name: String(ep?.name || '剧集'),
+              url: safeUrl(ep?.url) || ''
+            })).filter(ep => ep.url) : []
+          })).filter(line => line.episodes.length) : [];
+          const videoUrl = safeUrl(item.videoUrl) || safeUrl(item.url) || lines[0]?.episodes[0]?.url || '';
+          return {
+            ...item,
+            id: String(item.id),
+            title: String(item.title || item.name || '未命名内容'),
+            cover: safeUrl(item.cover) || '',
+            desc: String(item.desc || ''),
+            actors: String(item.actors || ''),
+            director: String(item.director || ''),
+            videoUrl,
+            url: safeUrl(item.url) || videoUrl,
+            lines
+          };
+        })
+        .filter(item => item.videoUrl || item.lines.length)
+        .slice(0, 500);
+    }
+
+    function sanitizeProgress(data) {
+      if (!data || typeof data !== 'object' || Array.isArray(data)) return {};
+      return Object.fromEntries(Object.entries(data).filter(([, value]) => {
+        return value && typeof value === 'object' && Number.isFinite(Number(value.currentTime));
+      }).map(([key, value]) => [String(key), {
+        currentTime: Math.max(0, Number(value.currentTime)),
+        duration: Math.max(0, Number(value.duration) || 0),
+        updatedAt: Number(value.updatedAt) || Date.now(),
+        title: String(value.title || ''),
+        cover: safeUrl(value.cover) || '',
+        lineIndex: Number.isInteger(Number(value.lineIndex)) ? Math.max(0, Number(value.lineIndex)) : 0,
+        episodeIndex: Number.isInteger(Number(value.episodeIndex)) ? Math.max(0, Number(value.episodeIndex)) : 0,
+        episodeName: String(value.episodeName || '')
+      }]));
+    }
+
+    function rebuildMovies() {
+      const remote = state.movies.filter(movie => !String(movie?.sourceId || '').startsWith('local-') && !DEMO_MOVIES.some(demo => demo.id === movie?.id));
+      const map = new Map();
+      [...DEMO_MOVIES, ...remote, ...state.localMovies].forEach(movie => {
+        if (movie && movie.id !== undefined && movie.id !== null) map.set(String(movie.id), movie);
+      });
+      state.movies = [...map.values()];
+    }
+
+    function exportData() {
+      const payload = {
+        app: 'legal-video-pwa',
+        version: APP_VERSION,
+        exportedAt: new Date().toISOString(),
+        data: {
+          favorites: state.favorites,
+          history: state.history,
+          progress: state.progress,
+          sources: state.sources,
+          live: state.live,
+          settings: state.settings,
+          searchHistory: state.searchHistory,
+          localMovies: state.localMovies
+        }
+      };
+      downloadJson(payload, `legal-video-backup-${new Date().toISOString().slice(0, 10)}.json`);
+      toast('备份文件已下载', 'success');
+    }
+
+    async function resetAll() {
+      const ok = await askConfirm('清空本地数据', '将删除收藏、历史、进度、数据源、直播和设置，且无法恢复。建议先导出备份。', '全部清空');
+      if (!ok) return;
+      Object.values(STORAGE_KEYS).forEach(key => Store.remove(key));
+      ['favorites', 'history', 'progress', 'sources', 'live', 'settings', 'searchHistory'].forEach(name => {
+        Store.remove(`pwa_video_${name}_v1`);
+      });
+      location.reload();
+    }
+
+    function applyTheme() {
+      const resolved = state.settings.theme === 'auto'
+        ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
+        : state.settings.theme;
+      document.documentElement.dataset.theme = resolved;
+      const meta = $('meta[name="theme-color"]');
+      if (meta) meta.content = resolved === 'light' ? '#f3f5fb' : '#0b0e14';
+    }
+
+    const routeMeta = {
+      home: { title: '影视学习库', tab: 'home' },
+      search: { title: '搜索', tab: '' },
+      live: { title: '直播', tab: 'live' },
+      short: { title: '短剧', tab: 'short' },
+      history: { title: '历史与收藏', tab: 'history' },
+      mine: { title: '我的', tab: 'mine' },
+      detail: { title: '影片详情', tab: '' },
+      play: { title: '播放', tab: '' }
+    };
+
+    function safeDecode(value) {
+      try { return decodeURIComponent(value); } catch { return value; }
+    }
+
+    function parseHash() {
+      const raw = location.hash.replace(/^#/, '') || '/home';
+      const [path, query = ''] = raw.split('?');
+      const parts = path.split('/').filter(Boolean);
+      return { page: parts[0] || 'home', id: safeDecode(parts[1] || ''), params: Object.fromEntries(new URLSearchParams(query)) };
+    }
+
+    function navigate(hash) {
+      if (location.hash === hash) route();
+      else location.hash = hash;
+    }
+
+    function route() {
+      const { page, id, params } = parseHash();
+      if (page === 'play' || page === 'detail') destroyPlayer();
+      if (page !== 'play') state.pendingResumeTime = null;
+      $$('.page').forEach(p => p.classList.remove('active'));
+      const pageEl = $('#page-' + page);
+      if (pageEl) pageEl.classList.add('active');
+      $$('.tab-item').forEach(btn => btn.classList.toggle('active', btn.dataset.route === (routeMeta[page]?.tab || '')));
+      document.body.dataset.page = page;
+      document.title = routeMeta[page]?.title || '影视学习库';
+
+      if (page === 'home') renderHome();
+      else if (page === 'search') renderSearch();
+      else if (page === 'live') renderLive();
+      else if (page === 'short') renderShort();
+      else if (page === 'history') renderHistory();
+      else if (page === 'mine') renderMine();
+      else if (page === 'detail') {
+        state.current = getMovie(id);
+        state.currentLine = Number(params.line) || 0;
+        state.currentEpisode = Number(params.episode) || 0;
+        renderDetail();
+      } else if (page === 'play') {
+        state.current = getMovie(id);
+        state.currentLine = Number(params.line) || 0;
+        state.currentEpisode = Number(params.episode) || 0;
+        if (state.pendingResumeTime === null) {
+          const saved = getProgress(id);
+          if (saved && Number.isInteger(saved.lineIndex) && Number.isInteger(saved.episodeIndex)) {
+            state.currentLine = saved.lineIndex;
+            state.currentEpisode = saved.episodeIndex;
+          }
+          state.pendingResumeTime = saved?.currentTime || 0;
+        }
+        addHistory(state.current);
+        renderPlay();
+      } else {
+        navigate('#/home');
+      }
+      updateResumeDock();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+
+    function copyText(text) {
+      if (!text) return toast('没有可复制的内容', 'error');
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(text).then(() => toast('已复制', 'success')).catch(() => fallbackCopy(text));
+      } else fallbackCopy(text);
+    }
+    function fallbackCopy(text) {
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.select();
+      try { document.execCommand('copy'); toast('已复制', 'success'); }
+      catch { toast('复制失败，请长按选择文本', 'error'); }
+      area.remove();
+    }
+
+    function shareMovie(movie) {
+      const url = `${location.origin}${location.pathname}#/detail/${encodeURIComponent(movie.id)}`;
+      if (navigator.share) navigator.share({ title: movie.title, text: movie.desc, url }).catch(() => {});
+      else copyText(url);
+    }
+
+    function setupEvents() {
+      $('#searchForm').addEventListener('submit', event => {
+        event.preventDefault();
+        const q = $('#globalSearch').value.trim();
+        state.keyword = q;
+        if (q) pushSearchHistory(q);
+        navigate('#/search');
+      });
+      $('#globalSearch').addEventListener('input', debounce(event => {
+        state.keyword = event.target.value.trim();
+        $('#clearSearch').classList.toggle('show', Boolean(state.keyword));
+        if (state.keyword && parseHash().page !== 'search') navigate('#/search');
+        else if (parseHash().page === 'search') renderSearch();
+      }, 220));
+      $('#clearSearch').addEventListener('click', () => {
+        $('#globalSearch').value = '';
+        state.keyword = '';
+        $('#clearSearch').classList.remove('show');
+        renderSearch();
+        $('#globalSearch').focus();
+      });
+
+      $('#refreshBtn').addEventListener('click', () => loadAllSources());
+      $('#importBtn').addEventListener('click', () => $('#fileInput').click());
+      $('#addSourceBtn').addEventListener('click', () => openSourceModal());
+      $('#fileInput').addEventListener('change', event => {
+        const file = event.target.files?.[0];
+        importFile(file);
+        event.target.value = '';
+      });
+      $('#sheetMask').addEventListener('click', closeSheet);
+      $('#modalMask').addEventListener('click', event => {
+        if (event.target === $('#modalMask')) {
+          if (confirmResolver) resolveConfirm(false);
+          closeModal();
+        }
+      });
+      $('#confirmCancel').addEventListener('click', () => resolveConfirm(false));
+      $('#confirmOk').addEventListener('click', () => resolveConfirm(true));
+
+      $('#sourceForm').addEventListener('submit', saveSource);
+      $('#liveForm').addEventListener('submit', saveLive);
+
+      document.addEventListener('click', event => {
+        const actionEl = event.target.closest('[data-action],[data-route]');
+        if (!actionEl) return;
+        const action = actionEl.dataset.action;
+        const route = actionEl.dataset.route;
+        const id = actionEl.dataset.id;
+
+        if (route) { navigate('#/' + route); return; }
+        if (!action) return;
+
+        switch (action) {
+          case 'category':
+            state.category = actionEl.dataset.category;
+            navigate('#/home');
+            break;
+          case 'openDetail':
+            navigate('#/detail/' + encodeURIComponent(id));
+            break;
+          case 'dismissResume': {
+            const dockButton = $('#resumeDock [data-action="resume"]');
+            state.dismissedResumeId = dockButton?.dataset.id || null;
+            updateResumeDock();
+            break;
+          }
+          case 'resume':
+          case 'playCurrent': {
+            const movie = getMovie(id);
+            if (!movie) return toast('未找到影片数据', 'error');
+            const progress = getProgress(id);
+            const lineCount = movie.lines?.length || 0;
+            const hasDirectUrl = !!movie.videoUrl;
+            if (!hasDirectUrl && lineCount === 0) {
+              toast('该记录缺少可播放地址，可能源已失效或数据已清理', 'error');
+              navigate('#/detail/' + encodeURIComponent(id));
+              return;
+            }
+            let lineIndex = Number.isInteger(progress?.lineIndex) ? progress.lineIndex : 0;
+            let episodeIndex = Number.isInteger(progress?.episodeIndex) ? progress.episodeIndex : 0;
+            lineIndex = Math.min(Math.max(lineIndex, 0), Math.max(0, lineCount - 1));
+            const episodeCount = movie.lines?.[lineIndex]?.episodes?.length || 0;
+            episodeIndex = Math.min(Math.max(episodeIndex, 0), Math.max(0, episodeCount - 1));
+            state.currentLine = lineIndex;
+            state.currentEpisode = episodeIndex;
+            state.pendingResumeTime = progress?.currentTime || 0;
+            navigate(`#/play/${encodeURIComponent(id)}?line=${lineIndex}&episode=${episodeIndex}`);
+            break;
+          }
+          case 'openLive':
+            navigate('#/play/' + encodeURIComponent(id) + '?live=1');
+            break;
+          case 'toggleFavorite': {
+            const movie = getMovie(id);
+            if (movie) toggleFavorite(movie);
+            break;
+          }
+          case 'shareMovie':
+            shareMovie(getMovie(id));
+            break;
+          case 'copyUrl':
+            copyText(actionEl.dataset.url);
+            break;
+          case 'toggleDesc': {
+            const desc = $('#detailDesc');
+            const expanded = desc.classList.toggle('expanded');
+            actionEl.textContent = expanded ? '收起简介' : '展开简介';
+            break;
+          }
+          case 'selectLine':
+            state.currentLine = Number(actionEl.dataset.line) || 0;
+            state.currentEpisode = 0;
+            renderDetail();
+            break;
+          case 'selectEpisode':
+            state.currentLine = Number(actionEl.dataset.line) || 0;
+            state.currentEpisode = Number(actionEl.dataset.episode) || 0;
+            renderDetail();
+            break;
+          case 'playEpisode':
+            state.pendingResumeTime = 0;
+            navigate(`#/play/${encodeURIComponent(state.current.id)}?line=${actionEl.dataset.line}&episode=${actionEl.dataset.episode}`);
+            break;
+          case 'backDetail':
+            navigate('#/detail/' + encodeURIComponent(state.current.id));
+            break;
+          case 'retryPlay':
+            if (state.videoEl && Number.isFinite(state.videoEl.currentTime)) {
+              state.pendingResumeTime = state.videoEl.currentTime;
+            }
+            renderPlay();
+            break;
+          case 'changeRate': {
+            const rates = [0.75, 1, 1.25, 1.5, 2];
+            const current = Number(state.settings.playbackRate) || 1;
+            const next = rates[(rates.indexOf(current) + 1) % rates.length];
+            state.settings.playbackRate = next;
+            Store.write(STORAGE_KEYS.settings, state.settings);
+            if (state.videoEl) state.videoEl.playbackRate = next;
+            $('#rateLabel').textContent = `${next}x`;
+            break;
+          }
+          case 'pip':
+            if (document.pictureInPictureElement) document.exitPictureInPicture().catch(() => {});
+            else state.videoEl?.requestPictureInPicture?.().catch(() => toast('当前浏览器不支持画中画'));
+            break;
+          case 'fullscreen': {
+            const video = state.videoEl;
+            if (!video) return;
+            if (document.fullscreenElement) document.exitFullscreen();
+            else (video.requestFullscreen || video.webkitEnterFullscreen)?.call(video);
+            break;
+          }
+          case 'nextEpisode':
+            goNextEpisode();
+            break;
+          case 'removeHistory': {
+            state.history = state.history.filter(item => String(item.id) !== String(id));
+            Store.write(STORAGE_KEYS.history, state.history);
+            renderHistory();
+            toast('已删除观看记录');
+            break;
+          }
+          case 'removeFavorite': {
+            state.favorites = state.favorites.filter(item => String(item.id) !== String(id));
+            Store.write(STORAGE_KEYS.favorites, state.favorites);
+            renderHistory();
+            toast('已取消收藏');
+            break;
+          }
+          case 'historyTab':
+            state.historyTab = actionEl.dataset.tab;
+            renderHistory();
+            break;
+          case 'clearSearchHistory':
+            state.searchHistory = [];
+            Store.write(STORAGE_KEYS.searchHistory, state.searchHistory);
+            renderSearch();
+            break;
+          case 'searchKeyword':
+            state.keyword = actionEl.dataset.keyword;
+            $('#globalSearch').value = state.keyword;
+            pushSearchHistory(state.keyword);
+            navigate('#/search');
+            break;
+          case 'openSourceSheet':
+            renderSourceSheet();
+            openSheet();
+            break;
+          case 'refreshSources':
+            closeSheet();
+            loadAllSources();
+            break;
+          case 'openSourceModal':
+            closeSheet();
+            openSourceModal();
+            break;
+          case 'editSource':
+            openSourceModal(id);
+            break;
+          case 'reimportLocal': {
+            const target = state.sources.find(s => s.id === id);
+            if (!target?.local) {
+              toast('该源不是本地文件源', 'error');
+              break;
+            }
+            state.pendingImportSourceId = id;
+            $('#fileInput').click();
+            break;
+          }
+          case 'deleteSource': {
+            const target = state.sources.find(s => s.id === id);
+            const isLocal = Boolean(target?.local);
+            askConfirm(
+              '删除数据源',
+              isLocal ? '删除该本地文件后，其导入的影片条目也会从当前设备移除；收藏、历史和进度会保留。' : '删除后不会删除已缓存到本地的影片数据，但该源不会再自动加载。'
+            ).then(ok => {
+              if (!ok) return;
+              state.sources = state.sources.filter(s => s.id !== id);
+              if (isLocal) {
+                state.localMovies = state.localMovies.filter(movie => movie.sourceId !== id);
+                state.movies = state.movies.filter(movie => movie.sourceId !== id);
+                Store.write(STORAGE_KEYS.localMovies, state.localMovies);
+              }
+              Store.write(STORAGE_KEYS.sources, state.sources);
+              renderSourceSheet();
+              renderHome();
+              toast('数据源已删除');
+            });
+            break;
+          }
+          case 'copySource': {
+            const source = state.sources.find(s => s.id === id);
+            if (source) copyText(source.url);
+            break;
+          }
+          case 'diagnoseSource': {
+            const source = state.sources.find(s => s.id === id);
+            if (!source) break;
+            $('#diagnoseText').textContent = buildSourceDiagnostic(source);
+            $('#copyDiagnostic').dataset.id = source.id;
+            openModal('diagnoseModal');
+            break;
+          }
+          case 'copyDiagnostic': {
+            const source = state.sources.find(s => s.id === $('#copyDiagnostic').dataset.id);
+            if (source) copyText(buildSourceDiagnostic(source));
+            break;
+          }
+          case 'testSource': {
+            const source = state.sources.find(s => s.id === id);
+            if (!source) return;
+            loadSource(source, 1).then(() => {
+              Store.write(STORAGE_KEYS.sources, state.sources);
+              renderSourceSheet();
+              toast('数据源连接成功', 'success');
+            }).catch(error => {
+              source.lastStatus = 'error';
+              source.lastError = describeSourceError(error, source.url);
+              Store.write(STORAGE_KEYS.sources, state.sources);
+              renderSourceSheet();
+              toast(source.lastError, 'error');
+            });
+            break;
+          }
+          case 'toggleSourceEnabled': {
+            const source = state.sources.find(s => s.id === id);
+            if (!source) return;
+            source.enabled = source.enabled === false;
+            Store.write(STORAGE_KEYS.sources, state.sources);
+            renderSourceSheet();
+            renderHome();
+            if (source.enabled !== false) loadAllSources(false);
+            break;
+          }
+          case 'sourceGroup':
+            state.sourceGroup = actionEl.dataset.group;
+            renderSourceSheet();
+            break;
+          case 'liveGroup':
+            state.liveGroup = actionEl.dataset.group;
+            renderLive();
+            break;
+          case 'closeModal':
+            closeModal();
+            break;
+          case 'closeSheet':
+            closeSheet();
+            break;
+          case 'openLiveModal':
+            openLiveModal();
+            break;
+          case 'loadMore':
+            loadMoreSources();
+            break;
+          case 'importFile':
+            $('#fileInput').click();
+            break;
+          case 'exportData':
+            exportData();
+            break;
+          case 'resetAll':
+            resetAll();
+            break;
+          case 'installPWA':
+            if (state.deferredPrompt) {
+              state.deferredPrompt.prompt();
+              state.deferredPrompt.userChoice.finally(() => { state.deferredPrompt = null; });
+            } else {
+              toast('iOS 请用 Safari 分享菜单添加到主屏幕；安卓可使用浏览器安装功能');
+            }
+            break;
+          default:
+            console.warn('未处理动作', action);
+        }
+      });
+
+      document.addEventListener('change', event => {
+        const setting = event.target.dataset.setting;
+        if (setting) {
+          state.settings[setting] = event.target.checked;
+          Store.write(STORAGE_KEYS.settings, state.settings);
+          if (setting === 'rememberProgress' && !event.target.checked) {
+            state.progress = {};
+            Store.write(STORAGE_KEYS.progress, state.progress);
+          }
+          toast('设置已保存', 'success');
+        }
+        if (event.target.id === 'themeSelect') {
+          state.settings.theme = event.target.value;
+          Store.write(STORAGE_KEYS.settings, state.settings);
+          applyTheme();
+        }
+        if (event.target.id === 'rateSelect') {
+          state.settings.playbackRate = Number(event.target.value);
+          Store.write(STORAGE_KEYS.settings, state.settings);
+          if (state.videoEl) state.videoEl.playbackRate = state.settings.playbackRate;
+        }
+      });
+
+      document.addEventListener('error', event => {
+        const target = event.target;
+        if (target && target.tagName === 'IMG' && !target.dataset.fallbackHandled) {
+          target.dataset.fallbackHandled = '1';
+          target.style.display = 'none';
+          const poster = target.closest('.poster, .continue-poster, .history-item .poster, .live-cover');
+          if (poster) poster.classList.add('poster-fallback');
+        }
+      }, true);
+
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape') {
+          if (state.modalOpen) { closeModal(); if (confirmResolver) resolveConfirm(false); }
+          else if (state.sheetOpen) closeSheet();
+        }
+        if (event.key === '/' && document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') {
+          event.preventDefault();
+          $('#globalSearch').focus();
+        }
+      });
+
+      let touchStartX = 0;
+      document.addEventListener('touchstart', event => {
+        const body = event.target.closest('.source-swipe-body');
+        if (body) touchStartX = event.touches[0].clientX;
+      }, { passive: true });
+      document.addEventListener('touchend', event => {
+        const body = event.target.closest('.source-swipe-body');
+        if (!body) return;
+        const dx = event.changedTouches[0].clientX - touchStartX;
+        if (dx < -42) body.classList.add('swiped');
+        if (dx > 42) {
+          $$('.source-swipe-body.swiped').forEach(el => el.classList.remove('swiped'));
+          if (Math.abs(dx) < 20) body.classList.remove('swiped');
+        }
+      }, { passive: true });
+
+      window.addEventListener('hashchange', route);
+      window.addEventListener('online', () => toast('网络已恢复'));
+      window.addEventListener('offline', () => toast('已离线，仅可浏览缓存内容', 'error'));
+      window.addEventListener('beforeinstallprompt', event => {
+        event.preventDefault();
+        state.deferredPrompt = event;
+      });
+      window.addEventListener('unhandledrejection', event => {
+        console.error('未处理 Promise 错误', event.reason);
+        toast('操作失败，请稍后重试', 'error');
+      });
+      matchMedia('(prefers-color-scheme: light)').addEventListener('change', applyTheme);
+    }
+
+    function init() {
+      applyTheme();
+      setupEvents();
+      renderCategoryBar();
+      if (!location.hash) location.hash = '#/home';
+      route();
+      if (state.sources.some(s => s.enabled !== false)) loadAllSources(false);
+      if (location.protocol !== 'file:') {
+        const manifestLink = document.createElement('link');
+        manifestLink.rel = 'manifest';
+        manifestLink.href = './manifest.webmanifest';
+        document.head.appendChild(manifestLink);
+        if ('serviceWorker' in navigator) {
+          window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(error => console.warn('SW 注册失败', error)));
+        }
+      }
+    }
+
+    init();
+  })();
+  </script>
+</body>
+</html>
