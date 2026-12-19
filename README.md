@@ -70,7 +70,9 @@ PWA 的 Service Worker、离线缓存和完整安装能力建议在 HTTPS 域名
 1. 在“仓库管理 → 添加”中选择类型为 `TVBox 配置文件（站点索引）`。
 2. 也可以导入 `source-tools/tvbox-configs.json`，或直接导入包含 `sites` 或 `urls` 的配置 JSON；系统会自动识别类型。
 3. 如果是 `{ "urls": [...] }` 索引，系统会继续读取每个子配置。某个子配置失败时，只要还有成功子配置，源状态会显示为“部分可用”，并可在 TVBox 页面展开“子配置状态”查看具体错误。
-4. 导入后进入“我的 → TVBox 站点管理”，选择状态为“可尝试/标准接口”的站点。
+4. 支持本地 TVBox 配置文件导入；带 `//` 注释、字符串内换行等常见 JSONC 写法会先做容错处理。
+5. `type=1` 的 JSON CMS 站点可尝试适配；`type=0` XML、`csp_*`、`.jar/.js`、本地服务和加密接口会标记为不支持，不会伪装成可播放站点。
+6. 导入后进入“我的 → TVBox 站点管理”，选择状态为“可尝试/标准接口”的站点。
 4. 标准站点会尝试调用：
    - `ac=list` 获取分类；
    - `ac=videolist&t=分类&pg=页码` 获取列表；
@@ -227,7 +229,13 @@ legal-video-pwa/
 ├── source-tools/
 │   ├── tvbox-configs.json
 │   ├── wx-sources.json
-│   └── wx-sources-https-only.json
+│   ├── wx-sources-https-only.json
+│   └── ofind/
+│       ├── ofind-sources.json
+│       ├── ofind-merged-https.json
+│       ├── ofind-tvbox-standard-https.json
+│       ├── ofind-site-check.csv
+│       └── ofind-child-check.csv
 └── icons/
     ├── icon.svg
     ├── icon-192.png

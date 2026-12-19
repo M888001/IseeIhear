@@ -500,7 +500,7 @@
     'use strict';
 
     const APP_VERSION = 2;
-    const BUILD_ID = '20261219-2345';
+    const BUILD_ID = '20261220-0020';
     const STORAGE_KEYS = {
       meta: 'legal_video_meta_v2',
       favorites: 'legal_video_favorites_v2',
@@ -725,6 +725,7 @@
       sources: sanitizeSources(Store.read(STORAGE_KEYS.sources, [])),
       tvboxSites: Array.isArray(tvboxCache.sites) ? tvboxCache.sites : [],
       tvboxIndexes: Array.isArray(tvboxCache.indexes) ? tvboxCache.indexes : [],
+      tvboxLocalFiles: tvboxCache.localFiles && typeof tvboxCache.localFiles === 'object' ? tvboxCache.localFiles : {},
       tvboxActiveSiteId: tvboxCache.activeSiteId || '',
       tvboxView: 'home',
       tvboxCategory: '',
@@ -932,6 +933,7 @@
       Store.write(STORAGE_KEYS.tvbox, {
         sites: state.tvboxSites,
         indexes: state.tvboxIndexes,
+        localFiles: state.tvboxLocalFiles,
         activeSiteId: state.tvboxActiveSiteId
       });
     }
@@ -959,7 +961,8 @@
       const api = safeUrl(apiRaw);
       const type = Number(raw.type);
       const isCsp = /^csp_/i.test(apiRaw) || /\.(?:jar|js)(?:[?#]|$)/i.test(apiRaw);
-      const supported = Boolean(api) && !isCsp && type !== 3;
+      const format = type === 0 ? 'xml' : type === 1 ? 'json' : type === 3 ? 'spider' : 'other';
+      const supported = Boolean(api) && !isCsp && type === 1;
       const namespace = String(config.namespace || '');
       const siteKey = String(raw.key || api);
       const existing = state.tvboxSites.find(item => item.id === `${config.id}${namespace ? `:${namespace}` : ''}:${siteKey}`);
@@ -974,11 +977,19 @@
         name: String(raw.name || raw.key || '未命名站点').slice(0, 80),
         api,
         type: Number.isFinite(type) ? type : null,
+        format,
         searchable: raw.searchable !== 0,
         quickSearch: raw.quickSearch !== 0,
         filterable: raw.filterable !== 0,
         supported,
-        direct: supported && (type === 0 || type === 1),
+        direct: supported,
+        unsupportedReason: isCsp
+          ? 'Jar/Spider、加密或本地解析器不能在纯网页中执行'
+          : format === 'xml'
+            ? 'XML 接口需要额外 XML 适配，当前仅支持 JSON CMS'
+            : format === 'spider'
+              ? 'Spider 站点需要 Jar、JS 或服务端执行环境'
+              : '当前类型或接口协议不支持纯网页直接读取',
         enabled: existing?.enabled !== false,
         categories: Array.isArray(existing?.categories) ? existing.categories : [],
         status: existing?.status || 'unknown',
@@ -1095,8 +1106,7 @@
       return { total: children.length, success, failed, records };
     }
 
-    async function loadTvboxConfig(source) {
-      const payload = await fetchJSON(source.url);
+    async function parseTvboxPayload(source, payload) {
       if (!payload || typeof payload !== 'object') throw new Error('TVBox 配置返回内容无法解析');
 
       if (Array.isArray(payload.sites)) {
@@ -1124,6 +1134,16 @@
         throw new Error('该配置主要是直播或解析规则，没有可直接适配的 sites');
       }
       throw new Error('TVBox 配置中未找到 sites 或 urls 数组');
+    }
+
+    async function loadTvboxConfig(source) {
+      const payload = source.local
+        ? state.tvboxLocalFiles[source.id]
+        : await fetchJSON(source.url);
+      if (!payload) {
+        throw new Error(source.local ? '本地 TVBox 配置已丢失，请重新导入文件' : 'TVBox 配置返回内容无法解析');
+      }
+      return parseTvboxPayload(source, payload);
     }
 
     function tvboxApiUrl(site, params = {}) {
@@ -1245,7 +1265,7 @@
       const site = state.tvboxSites.find(item => item.id === siteId);
       if (!site) return;
       if (!site.supported) {
-        toast('该站点包含 Jar/Spider 或浏览器无法执行的类型', 'error');
+        toast(site.unsupportedReason || '该站点当前不能在纯网页中执行', 'error');
         return;
       }
       state.tvboxActiveSiteId = site.id;
@@ -1373,12 +1393,12 @@
         <div class="section-head"><h2 class="section-title" style="font-size:18px">站点列表</h2><span class="section-more">${allSites.length} 个</span></div>
         <div class="tvbox-site-grid">
           ${allSites.length ? allSites.map(site => `
-            <article class="tvbox-site-card ${site.enabled === false ? 'is-disabled' : ''}">
+            <article class="tvbox-site-card ${site.enabled === false ? 'is-disabled' : ''}" title="${esc(site.supported ? '' : site.unsupportedReason || '')}">
               <div class="tvbox-site-title">${esc(site.name)}</div>
               ${site.childName ? `<div class="tvbox-site-child" title="${esc(site.sourceUrl || '')}">来自：${esc(site.childName)}</div>` : ''}
               <div class="tvbox-site-url" title="${esc(site.api)}">${esc(site.api)}</div>
               <div class="tvbox-badges">
-                <span class="tvbox-badge ${site.supported ? 'ok' : 'bad'}">${site.supported ? '可尝试' : '不支持'}</span>
+                <span class="tvbox-badge ${site.supported ? 'ok' : 'bad'}">${site.supported ? '可尝试' : site.format === 'xml' ? 'XML 需适配' : site.format === 'spider' ? 'Jar/Spider' : '不支持'}</span>
                 ${site.direct ? '<span class="tvbox-badge">标准接口</span>' : ''}
                 ${site.searchable ? '<span class="tvbox-badge">可搜索</span>' : ''}
                 ${site.status === 'error' ? '<span class="tvbox-badge bad">加载失败</span>' : ''}
@@ -1550,10 +1570,28 @@
           continue;
         }
         if (inString) {
-          output += char;
-          if (escaped) escaped = false;
-          else if (char === '\\') escaped = true;
-          else if (char === quote) inString = false;
+          if (escaped) {
+            output += char;
+            escaped = false;
+            continue;
+          }
+          if (char === '\\') {
+            output += char;
+            escaped = true;
+            continue;
+          }
+          if (char === quote) {
+            inString = false;
+            output += char;
+            continue;
+          }
+          const code = char.charCodeAt(0);
+          if (code < 0x20) {
+            const controlMap = { '\n': '\\n', '\r': '\\r', '\t': '\\t', '\b': '\\b', '\f': '\\f' };
+            output += controlMap[char] || `\\u${code.toString(16).padStart(4, '0')}`;
+          } else {
+            output += char;
+          }
           continue;
         }
         if (char === '"' || char === "'") {
@@ -2496,15 +2534,16 @@
         return;
       }
       const reader = new FileReader();
-      reader.onload = () => {
+      reader.onload = async () => {
         try {
-          const payload = JSON.parse(String(reader.result));
+          const payload = JSON.parse(stripJsonComments(String(reader.result)));
           if (payload.app === 'legal-video-pwa' && payload.data) {
             const data = payload.data;
             if (Array.isArray(data.sources)) state.sources = sanitizeSources(mergeSources(state.sources, data.sources));
             if (data.tvbox && Array.isArray(data.tvbox.sites)) {
               state.tvboxSites = data.tvbox.sites;
               state.tvboxIndexes = Array.isArray(data.tvbox.indexes) ? data.tvbox.indexes : [];
+              state.tvboxLocalFiles = data.tvbox.localFiles && typeof data.tvbox.localFiles === 'object' ? data.tvbox.localFiles : {};
               state.tvboxActiveSiteId = data.tvbox.activeSiteId || '';
               persistTvbox();
             }
@@ -2523,6 +2562,10 @@
             applyTheme();
             toast('备份导入完成，正在刷新', 'success');
             setTimeout(() => location.reload(), 800);
+            return;
+          }
+          if (payload && typeof payload === 'object' && (Array.isArray(payload.sites) || Array.isArray(payload.urls))) {
+            await importLocalTvbox(file, payload, replaceId);
             return;
           }
           if (Array.isArray(payload.sources)) {
@@ -2583,6 +2626,47 @@
       };
       reader.onerror = () => toast('文件读取失败', 'error');
       reader.readAsText(file);
+    }
+
+    async function importLocalTvbox(file, payload, replaceId) {
+      const oldSource = replaceId ? state.sources.find(item => item.id === replaceId) : null;
+      const sourceId = oldSource?.id || localFileId(file);
+      const source = {
+        ...(oldSource || {}),
+        id: sourceId,
+        name: oldSource?.name || file.name.replace(/\.json$/i, ''),
+        url: '本地文件：' + file.name,
+        fileName: file.name,
+        local: true,
+        type: 'tvbox-config',
+        group: oldSource?.group || '本地导入',
+        enabled: oldSource?.enabled !== false,
+        lastStatus: 'loading',
+        lastError: '',
+        lastLoadedAt: Date.now(),
+        hasMore: false
+      };
+      state.sources = state.sources.filter(item => item.id !== sourceId);
+      state.sources.push(source);
+      state.tvboxLocalFiles[sourceId] = payload;
+      Store.write(STORAGE_KEYS.sources, state.sources);
+      persistTvbox();
+      closeModal('sourceModal');
+      renderSourceSheet();
+      try {
+        await loadTvboxConfig(source);
+        Store.write(STORAGE_KEYS.sources, state.sources);
+        toast(`已导入 TVBox 配置，解析出 ${state.tvboxSites.filter(site => site.configId === sourceId).length} 个站点`, 'success');
+      } catch (error) {
+        source.lastStatus = 'error';
+        source.lastError = describeSourceError(error, source.url);
+        source.lastLoadedAt = Date.now();
+        Store.write(STORAGE_KEYS.sources, state.sources);
+        renderSourceSheet();
+        toast('TVBox 配置已保存，但解析失败：' + source.lastError, 'error');
+      }
+      renderHome();
+      renderTvbox();
     }
 
     function localFileId(file) {
@@ -2681,7 +2765,7 @@
           history: state.history,
           progress: state.progress,
           sources: state.sources,
-          tvbox: { sites: state.tvboxSites, indexes: state.tvboxIndexes, activeSiteId: state.tvboxActiveSiteId },
+          tvbox: { sites: state.tvboxSites, indexes: state.tvboxIndexes, localFiles: state.tvboxLocalFiles, activeSiteId: state.tvboxActiveSiteId },
           live: state.live,
           settings: state.settings,
           searchHistory: state.searchHistory,
@@ -3109,6 +3193,7 @@
               const removedSiteIds = new Set(removedSites.map(site => site.id));
               state.tvboxSites = state.tvboxSites.filter(site => site.configId !== id);
               state.tvboxIndexes = state.tvboxIndexes.filter(index => index.configId !== id);
+              delete state.tvboxLocalFiles[id];
               if (removedSiteIds.has(state.tvboxActiveSiteId)) state.tvboxActiveSiteId = '';
               state.movies = state.movies.filter(movie => !removedSiteIds.has(movie.sourceId) && movie.tvboxConfigId !== id);
               if (isLocal) {

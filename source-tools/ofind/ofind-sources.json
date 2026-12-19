@@ -1,0 +1,27 @@
+{
+  "app": "legal-video-pwa",
+  "version": 1,
+  "exportedAt": "2026-12-19T23:25:14",
+  "data": {
+    "sources": [
+      {
+        "id": "ofind-merged-index",
+        "name": "ofind 聚合索引（HTTPS 精简）",
+        "url": "https://ofind.cn/juhe-subhub/merged.json",
+        "type": "tvbox-config",
+        "group": "ofind",
+        "enabled": true,
+        "maxPages": 3
+      },
+      {
+        "id": "ofind-tvbox-standard",
+        "name": "ofind 标准 JSON 站点（HTTPS 精简）",
+        "url": "https://ofind.cn/juhe-subhub/tvbox.json",
+        "type": "tvbox-config",
+        "group": "ofind",
+        "enabled": true,
+        "maxPages": 3
+      }
+    ]
+  }
+}

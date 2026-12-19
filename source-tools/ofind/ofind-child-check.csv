@@ -1,0 +1,11 @@
+﻿序号,名称,URL,状态,CORS,JSON,站点数,子索引数,直播数,错误
+8,老刘备 #9,https://raw.liucn.cc/box/m.json,200,*,False,,,,"Expecting ',' delimiter: line 5 column 5 (char 92)"
+9,小马 #10,https://szyyds.cn/tv/x.json,200,,False,,,,<urlopen error _ssl.c:993: The handshake operation timed out>
+14,心魔在线 #15,https://gh-proxy.com/raw.githubusercontent.com/yw88075/tvbox/main/yw.json,200,*,False,,,,"Expecting ',' delimiter: line 604 column 5 (char 10038)"
+15,FongMI线路 #16,https://gh-proxy.com/raw.githubusercontent.com//gaotianliuyun/gao/master/0827.json,200,*,False,,,,"Expecting ',' delimiter: line 4 column 4 (char 103)"
+16,高天流云js #17,https://gh-proxy.com/raw.githubusercontent.com/gaotianliuyun/gao/master/js.json,200,*,False,,,,"Expecting ',' delimiter: line 4 column 3 (char 147)"
+17,高天流云XYQ #18,https://gh-proxy.com/raw.githubusercontent.com/gaotianliuyun/gao/master/XYQ.json,200,*,False,,,,"Expecting ',' delimiter: line 3 column 6 (char 32)"
+18,健康家用 #19,https://gitlab.com/noimank/tvbox/-/raw/main/tvbox1.json,200,,False,,,,"Expecting ',' delimiter: line 3 column 6 (char 32)"
+19,南风 #20,https://gh-proxy.com/https://raw.githubusercontent.com/yoursmile66/TVBox/main/XC.json,200,*,False,,,,Extra data: line 1 column 20 (char 19)
+20,🚀5-Clun在线 #25,https://clun.top/box.json,200,*,False,,,,"Expecting ',' delimiter: line 140 column 5 (char 2166)"
+21,🚀7-香雅情 #27,https://gh-proxy.org/https:/raw.githubusercontent.com/xyq254245/xyqonlinerule/main/XYQTVBox.json,200,*,False,,,,"Expecting ',' delimiter: line 3 column 6 (char 32)"
