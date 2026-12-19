@@ -67,19 +67,20 @@ PWA 的 Service Worker、离线缓存和完整安装能力建议在 HTTPS 域名
 
 系统支持导入 `sites` 结构的 TVBox 配置，但只适配浏览器可直接请求的标准 CMS/JSON 接口。
 
-1. 在“仓库管理 → 添加”中选择类型为 `TVBox 配置文件（站点索引）`。
+1. 在“我的 → TVBox 站点管理”中点击“导入本地 JSON”，选择 `ofind-merged-https.json` 或 `ofind-tvbox-standard-https.json`；也可以在“仓库管理 → 添加”中选择类型为 `TVBox 配置文件（站点索引）`。
 2. 也可以导入 `source-tools/tvbox-configs.json`，或直接导入包含 `sites` 或 `urls` 的配置 JSON；`{ "data": { "sites": [...] } }`、`{ "data": { "urls": [...] } }` 等包装结构会在限定层级内自动解包。识别会结合 `name`、`api`、`key`、`type`、`url` 等 TVBox 特征，避免把普通影片列表里的播放地址 `urls` 误判成 TVBox 索引。
 3. 如果是 `{ "urls": [...] }` 索引，系统会继续读取每个子配置。某个子配置失败时，只要还有成功子配置，源状态会显示为“部分可用”，并可在 TVBox 页面展开“子配置状态”查看原始地址、实际访问地址和错误。
 4. 对 HTTPS 页面中的 HTTP 子配置，系统会在原地址失败后尝试将协议升级为 HTTPS；只有目标域名本身支持 HTTPS 且允许跨域时才会成功。
 5. 支持本地 TVBox 配置文件导入；带 `//` 注释、尾逗号等常见 JSONC 写法会先做容错处理。
 6. `type=1` 的 JSON CMS 站点可尝试适配；`type=0` XML、`csp_*`、`.jar/.js`、本地服务和加密接口会标记为不支持，不会伪装成可播放站点。
-7. 导入后进入“我的 → TVBox 站点管理”，选择状态为“可尝试/标准接口”的站点。
+7. 导入后进入“我的 → TVBox 站点管理”，选择状态为“可尝试/标准接口”的站点。TVBox 配置解析成功只代表站点目录可用，不会自动把所有站点的影片写入首页；首页分类为空时，可点击“去 TVBox 选择站点”进入具体站点。
 8. 标准站点会尝试调用：
    - `ac=list` 获取分类；
    - `ac=videolist&t=分类&pg=页码` 获取列表；
    - `ac=videolist&wd=关键词&pg=页码` 搜索；
    - `ac=detail&ids=影片ID` 获取详情和播放地址。
 9. `csp_*`、`.jar`、本地服务、加密签名、登录鉴权或需要特殊请求头的站点，不能在纯静态网页中直接执行；需要你自己的服务端代理或专门适配层。
+10. 若接口在服务端可打开、但浏览器报 `Failed to fetch`，可在“我的 → 数据与存储 → CORS 代理前缀”中填写你自己的 HTTPS 代理地址。代理仅用于你拥有或已获授权的数据源，且代理服务必须做域名白名单、鉴权和速率限制。
 
 TVBox 配置中的 `lives`、`parses` 不会自动变成影片列表；直播源仍可在“直播”模块单独导入 M3U/M3U8。
 
@@ -109,48 +110,12 @@ TVBox 配置中的 `lives`、`parses` 不会自动变成影片列表；直播源
 
 一个最小 Node.js 20+ 学习代理示例如下，仅允许访问你自己配置的主机：
 
-```js
-// proxy-example.mjs
-import { createServer } from 'node:http';
-
-const ALLOWED_HOSTS = new Set(['example.com', 'api.example.com']);
-const PORT = 8787;
-
-createServer(async (req, res) => {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  if (req.method === 'OPTIONS') {
-    res.writeHead(204);
-    return res.end();
-  }
-
-  const url = new URL(req.url, `http://${req.headers.host}`);
-  const target = url.searchParams.get('url');
-  let targetUrl;
-  try {
-    targetUrl = new URL(target || '');
-  } catch {
-    res.writeHead(400);
-    return res.end('invalid url');
-  }
-
-  if (!['http:', 'https:'].includes(targetUrl.protocol) || !ALLOWED_HOSTS.has(targetUrl.host)) {
-    res.writeHead(403);
-    return res.end('host not allowed');
-  }
-
-  try {
-    const upstream = await fetch(targetUrl, { headers: { Accept: 'application/json' } });
-    const body = await upstream.text();
-    res.writeHead(upstream.status, {
-      'Content-Type': upstream.headers.get('content-type') || 'application/json'
-    });
-    res.end(body);
-  } catch (error) {
-    res.writeHead(502);
-    res.end(`proxy error: ${error.message}`);
-  }
-}).listen(PORT, () => console.log(`proxy listening on http://localhost:${PORT}`));
+```bash
+# 复制 proxy-example.mjs 后，用环境变量配置允许的主机后缀；多个域名用英文逗号分隔
+ALLOWED_HOSTS=example.com,api.example.com PORT=8787 node proxy-example.mjs
 ```
+
+完整实现见项目根目录的 `proxy-example.mjs`。它默认只允许 `ofind.cn`、`localhost` 和 `127.0.0.1`，其他合法数据源必须通过 `ALLOWED_HOSTS` 显式加入白名单；支持 `*.example.com` 形式的后缀匹配。
 
 应用中的接口地址可填写为：
 

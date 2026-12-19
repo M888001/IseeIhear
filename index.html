@@ -502,7 +502,7 @@
     'use strict';
 
     const APP_VERSION = 2;
-    const BUILD_ID = '20261219-0023';
+    const BUILD_ID = '20261220-0003';
     const STORAGE_KEYS = {
       meta: 'legal_video_meta_v2',
       favorites: 'legal_video_favorites_v2',
@@ -524,7 +524,8 @@
       autoNext: true,
       hls: true,
       subtitle: true,
-      playbackRate: 1
+      playbackRate: 1,
+      proxyPrefix: ''
     };
 
     const DEMO_MOVIES = [
@@ -684,7 +685,8 @@
         autoNext: value.autoNext !== false,
         hls: value.hls !== false,
         subtitle: value.subtitle !== false,
-        playbackRate: [0.5, 0.75, 1, 1.25, 1.5, 2].includes(rate) ? rate : 1
+        playbackRate: [0.5, 0.75, 1, 1.25, 1.5, 2].includes(rate) ? rate : 1,
+        proxyPrefix: typeof value.proxyPrefix === 'string' ? value.proxyPrefix.slice(0, 300).trim() : ''
       };
     }
 
@@ -1406,7 +1408,7 @@
         unsupported: state.tvboxSites.filter(site => !site.supported).length
       };
       return `
-        <div class="section-head"><h2 class="section-title">TVBox 站点</h2><button class="section-more" data-action="openSourceSheet">仓库管理</button></div>
+        <div class="section-head"><h2 class="section-title">TVBox 站点</h2><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><button class="btn btn-secondary btn-sm" type="button" data-action="importFile">导入本地 JSON</button><button class="section-more" data-action="openSourceSheet">仓库管理</button></div></div>
         <form class="tvbox-search" id="tvboxSiteSearchForm">
           <span>⌕</span>
           <input id="tvboxSiteSearch" type="search" placeholder="搜索站点名称或接口地址" value="${esc(state.tvboxKeyword)}" />
@@ -1453,8 +1455,11 @@
         }).join('') : `
           <div class="tvbox-empty">
             <strong>还没有 TVBox 配置</strong>
-            <p>在仓库管理中添加 JSON 数据源，并把类型选择为“TVBox 配置文件”。</p>
-            <button class="btn btn-primary" data-action="openSourceModal">添加 TVBox 配置</button>
+            <p>可直接导入本地 TVBox JSON，也可以在仓库管理中添加 JSON 数据源，并把类型选择为“TVBox 配置文件”。</p>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
+              <button class="btn btn-primary" type="button" data-action="importFile">导入本地 JSON</button>
+              <button class="btn btn-secondary" type="button" data-action="openSourceModal">添加远程配置</button>
+            </div>
           </div>
         `}
         <div class="section-head"><h2 class="section-title" style="font-size:18px">站点列表</h2><span class="section-more">${allSites.length} 个</span></div>
@@ -1699,10 +1704,26 @@
       return output;
     }
 
+    function proxyFetchUrl(url) {
+      const raw = String(state.settings?.proxyPrefix || '').trim();
+      if (!raw) return url;
+      try {
+        const target = new URL(url);
+        if (target.origin === location.origin) return url;
+      } catch {
+        return url;
+      }
+      if (raw.includes('{url}')) return raw.replaceAll('{url}', encodeURIComponent(url));
+      if (/[?&]url=$/i.test(raw)) return raw + encodeURIComponent(url);
+      if (raw.includes('?')) return `${raw}&url=${encodeURIComponent(url)}`;
+      return `${raw}?url=${encodeURIComponent(url)}`;
+    }
+
     function fetchJSON(url, timeout = 12000) {
+      const requestUrl = proxyFetchUrl(url);
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeout);
-      return fetch(url, { signal: controller.signal, headers: { Accept: 'application/json,text/plain,*/*' }, cache: 'no-store' })
+      return fetch(requestUrl, { signal: controller.signal, headers: { Accept: 'application/json,text/plain,*/*' }, cache: 'no-store' })
         .then(async response => {
           if (!response.ok) throw new Error(`HTTP ${response.status}`);
           const text = await response.text();
@@ -1779,7 +1800,7 @@
     }
 
     async function loadAllSources(showToast = true) {
-      const enabled = state.sources.filter(s => s.enabled !== false && !s.local);
+      const enabled = state.sources.filter(s => s.enabled !== false && (!s.local || s.type === 'tvbox-config'));
       const loadToken = ++state.sourceLoadToken;
       if (!enabled.length) {
         state.loadingSources = false;
@@ -2003,6 +2024,8 @@
     function renderHome() {
       renderCategoryBar();
       const page = $('#page-home');
+      const tvboxSupported = state.tvboxSites.filter(site => site.supported && site.enabled !== false);
+      const tvboxActive = state.tvboxSites.find(site => site.id === state.tvboxActiveSiteId);
       if (state.loadingSources) {
         page.innerHTML = `
           <div class="install-banner">
@@ -2018,7 +2041,17 @@
         const moreNote = list.length > RENDER_LIMIT ? `<p class="safe-note">当前显示前 ${RENDER_LIMIT} 条，可继续添加分页或使用搜索缩小范围。</p>` : '';
         page.innerHTML = `
           <div class="section-head"><h2 class="section-title">${esc(state.category)}</h2><span class="section-more">${list.length} 条</span></div>
-          ${visible.length ? `<div class="grid">${visible.map(m => posterCard(m)).join('')}</div>${moreNote}` : emptyState('暂无内容', '当前分类没有可识别影片，请检查数据源、字段映射或网络连接。', 'refreshSources')}
+          ${visible.length ? `<div class="grid">${visible.map(m => posterCard(m)).join('')}</div>${moreNote}` : `
+            <div class="empty">
+              <div class="empty-icon">◌</div>
+              <strong>暂无内容</strong>
+              <p>当前分类没有可识别影片。TVBox 配置是站点目录，需要进入具体站点后加载影片；普通 JSON 源则会直接聚合到这里。</p>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
+                <button class="btn btn-primary" type="button" data-action="refreshSources">刷新数据源</button>
+                ${tvboxSupported.length ? `<button class="btn btn-secondary" type="button" data-action="openTvbox">去 TVBox 选择站点</button>` : ''}
+              </div>
+            </div>
+          `}
           ${loadMoreButton()}
         `;
         return;
@@ -2047,8 +2080,28 @@
           <button class="btn btn-primary btn-sm" type="button" data-action="openSourceModal">添加</button>
         </div>`;
 
+      const tvboxPanel = state.tvboxSites.length ? `
+        <div class="card">
+          <div class="section-head" style="margin:0 0 8px">
+            <h2 class="section-title" style="font-size:18px">TVBox 站点库</h2>
+            <button class="section-more" type="button" data-action="openTvbox">管理 / 全部 ›</button>
+          </div>
+          <p class="safe-note" style="margin:0 0 10px">已解析 ${state.tvboxSites.length} 个站点，其中 ${tvboxSupported.length} 个可尝试网页适配。TVBox 配置本身不包含影片列表，需要进入站点后才会加载分类和影片。</p>
+          ${tvboxActive ? `<button class="btn btn-primary btn-sm" type="button" data-action="enterTvboxSite" data-id="${esc(tvboxActive.id)}">继续浏览：${esc(tvboxActive.name)}</button>` : ''}
+          ${tvboxSupported.slice(0, 3).map(site => `
+            <div class="source-row" role="button" tabindex="0" data-action="enterTvboxSite" data-id="${esc(site.id)}">
+              <div class="source-icon">${esc((site.name || '站').slice(0, 1))}</div>
+              <div class="source-main">
+                <div class="source-name">${esc(site.name)}</div>
+                <div class="source-meta" title="${esc(site.lastError || site.api || '')}"><span class="status-dot status-${site.status === 'ok' ? 'ok' : site.status === 'error' ? 'error' : 'unknown'}"></span>${esc(site.status === 'ok' ? '已连接' : site.status === 'error' ? '加载失败' : '待进入')}</div>
+              </div>
+              <span class="section-more">进入 ›</span>
+            </div>`).join('')}
+        </div>` : '';
+
       page.innerHTML = `
         ${sourceStatus}
+        ${tvboxPanel}
         <div class="section-head"><h2 class="section-title">推荐内容</h2><button class="section-more" type="button" data-action="category" data-category="电影">更多 ›</button></div>
         ${recommended.length ? `<div class="grid">${recommended.map(m => posterCard(m)).join('')}</div>` : emptyState('暂无推荐', '添加合法 JSON 数据源或导入本地文件后，这里会显示海报、评分和分类。', 'importFile')}
         ${historyItems.length ? `
@@ -2186,6 +2239,11 @@
           <div class="setting-row"><div><div class="setting-label">字幕轨道</div><div class="setting-desc">数据源提供字幕地址时显示字幕</div></div><label class="switch"><input type="checkbox" data-setting="subtitle" ${settings.subtitle ? 'checked' : ''}><span></span></label></div>
           <div class="setting-row"><div><div class="setting-label">默认倍速</div><div class="setting-desc">新播放页面使用该速度</div></div>
             <select id="rateSelect" style="width:120px">${[0.75, 1, 1.25, 1.5, 2].map(rate => `<option value="${rate}" ${Number(settings.playbackRate) === rate ? 'selected' : ''}>${rate}x</option>`).join('')}</select>
+          </div>
+          <div class="setting-row" style="display:block">
+            <div class="setting-label">CORS 代理前缀</div>
+            <div class="setting-desc">只用于你自己部署、已获授权的 JSON 代理。支持 <code>{url}</code> 占位符；留空表示直连。</div>
+            <input id="proxyPrefixInput" type="text" inputmode="url" spellcheck="false" placeholder="https://你的代理域名/?url=" value="${esc(settings.proxyPrefix)}" style="width:100%;margin-top:8px" />
           </div>
         </div>
         <div class="card" style="margin-top:12px">
@@ -3426,6 +3484,11 @@
           state.settings.playbackRate = Number(event.target.value);
           Store.write(STORAGE_KEYS.settings, state.settings);
           if (state.videoEl) state.videoEl.playbackRate = state.settings.playbackRate;
+        }
+        if (event.target.id === 'proxyPrefixInput') {
+          state.settings.proxyPrefix = event.target.value.trim().slice(0, 300);
+          Store.write(STORAGE_KEYS.settings, state.settings);
+          toast('代理前缀已保存；重新加载源后生效', 'success');
         }
       });
 

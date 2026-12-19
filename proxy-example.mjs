@@ -3,8 +3,21 @@
 // 代理地址：http://localhost:8787/?url=https%3A%2F%2Fexample.com%2Flist.json
 import { createServer } from 'node:http';
 
-const ALLOWED_HOSTS = new Set(['example.com', 'api.example.com']);
+const DEFAULT_ALLOWED_HOSTS = new Set(['ofind.cn', 'localhost', '127.0.0.1']);
+const ENV_ALLOWED_HOSTS = (process.env.ALLOWED_HOSTS || '')
+  .split(',')
+  .map(host => host.trim().toLowerCase().replace(/^\*\./, ''))
+  .filter(Boolean);
+const ALLOWED_HOSTS = new Set([...DEFAULT_ALLOWED_HOSTS, ...ENV_ALLOWED_HOSTS]);
 const PORT = Number(process.env.PORT || 8787);
+
+function hostAllowed(hostname) {
+  const host = String(hostname || '').toLowerCase();
+  for (const allowed of ALLOWED_HOSTS) {
+    if (host === allowed || host.endsWith(`.${allowed}`)) return true;
+  }
+  return false;
+}
 
 createServer(async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -34,7 +47,7 @@ createServer(async (req, res) => {
     return;
   }
 
-  if (!['http:', 'https:'].includes(targetUrl.protocol) || !ALLOWED_HOSTS.has(targetUrl.host)) {
+  if (!['http:', 'https:'].includes(targetUrl.protocol) || !hostAllowed(targetUrl.hostname)) {
     res.writeHead(403);
     res.end('host not allowed');
     return;
