@@ -1,0 +1,26 @@
+{
+  "exportedAt": "2026-12-19T22:40:35+08:00",
+  "note": "TVBox 配置索引；导入后会解析 sites。csp/Jar 等浏览器无法执行的站点会被标记为不支持。",
+  "sources": [
+    {
+      "id": "tvbox-wx-yx",
+      "name": "无邪优选仓",
+      "url": "https://gh-proxy.com/https://raw.githubusercontent.com/wxrjck/-YSC-/main/yx.txt",
+      "type": "tvbox-config",
+      "group": "无邪",
+      "enabled": true,
+      "local": false,
+      "maxPages": 3
+    },
+    {
+      "id": "tvbox-wx-jh",
+      "name": "无邪聚合仓",
+      "url": "https://gh-proxy.com/https://raw.githubusercontent.com/wxrjck/-YSC-/main/jh.txt",
+      "type": "tvbox-config",
+      "group": "无邪",
+      "enabled": true,
+      "local": false,
+      "maxPages": 3
+    }
+  ]
+}

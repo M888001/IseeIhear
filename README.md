@@ -14,6 +14,7 @@
   - 支持常见 `vod_play_from` / `vod_play_url` 的 `$$$` 多线路格式。
   - 失败时区分超时、HTTP 状态、JSON 解析、列表路径、混合内容、离线和 CORS 等问题。
   - 失败源会显示“!”诊断按钮，可复制地址、页面协议、网络状态、错误信息和排查建议。
+- TVBox 配置导入与站点索引：解析 `sites`，区分标准 JSON 接口、可搜索站点和浏览器无法执行的 Jar/Spider 站点，支持站点启停、分类、搜索、详情和播放。
 - 直播频道添加、编辑、删除和播放。
 - 短剧分类页、个人统计、搜索历史、主题切换、备份导出与恢复。
 - PWA manifest、图标、Service Worker 离线缓存。
@@ -61,6 +62,22 @@ PWA 的 Service Worker、离线缓存和完整安装能力建议在 HTTPS 域名
 4. 从主屏幕图标进入，而不是在 Safari 标签页中使用。
 
 注意：iPhone 不能用 Chrome 完成完整的“添加到主屏幕”，需要使用 Safari。
+
+## TVBox 配置适配说明
+
+系统支持导入 `sites` 结构的 TVBox 配置，但只适配浏览器可直接请求的标准 CMS/JSON 接口。
+
+1. 在“仓库管理 → 添加”中选择类型为 `TVBox 配置文件（站点索引）`。
+2. 也可以导入 `source-tools/tvbox-configs.json`，或直接导入包含 `sites` 的配置 JSON；系统会自动识别类型。
+3. 导入后进入“我的 → TVBox 站点管理”，选择状态为“可尝试/标准接口”的站点。
+4. 标准站点会尝试调用：
+   - `ac=list` 获取分类；
+   - `ac=videolist&t=分类&pg=页码` 获取列表；
+   - `ac=videolist&wd=关键词&pg=页码` 搜索；
+   - `ac=detail&ids=影片ID` 获取详情和播放地址。
+5. `csp_*`、`.jar`、本地服务、加密签名、登录鉴权或需要特殊请求头的站点，不能在纯静态网页中直接执行；需要你自己的服务端代理或专门适配层。
+
+TVBox 配置中的 `lives`、`parses` 不会自动变成影片列表；直播源仍可在“直播”模块单独导入 M3U/M3U8。
 
 ## 数据源显示 `Failed to fetch` 怎么办
 
@@ -206,6 +223,10 @@ legal-video-pwa/
 ├── robots.txt
 ├── proxy-example.mjs
 ├── test-source.json
+├── source-tools/
+│   ├── tvbox-configs.json
+│   ├── wx-sources.json
+│   └── wx-sources-https-only.json
 └── icons/
     ├── icon.svg
     ├── icon-192.png

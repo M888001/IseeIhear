@@ -83,7 +83,10 @@
     .category-bar::-webkit-scrollbar{display:none}
     body[data-page="play"] .search-box,
     body[data-page="play"] .category-bar{display:none}
-    body[data-page="play"] .topbar{padding-bottom:4px}
+    body[data-page="tvbox"] .search-box,
+    body[data-page="tvbox"] .category-bar{display:none}
+    body[data-page="play"] .topbar,
+    body[data-page="tvbox"] .topbar{padding-bottom:4px}
     .chip{white-space:nowrap;padding:8px 14px;border-radius:999px;background:var(--surface);border:1px solid var(--line);color:var(--muted);font-size:14px;font-weight:650;transition:all .15s}
     .chip.active{color:#fff;background:linear-gradient(135deg,var(--primary),var(--primary-2));border-color:transparent;box-shadow:0 8px 20px rgba(91,140,255,.26)}
     .chip:active{transform:scale(.96)}
@@ -142,11 +145,16 @@
     .source-main{min-width:0;flex:1}
     .source-name{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .source-meta{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+    .source-error-text{color:var(--danger);cursor:pointer;user-select:none}
+    .diagnose-link{margin-left:6px;font-weight:800;text-decoration:underline;text-underline-offset:2px}
     .status-dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:5px;vertical-align:1px}
     .status-ok{background:var(--success)}
     .status-error{background:var(--danger)}
     .status-unknown{background:var(--faint)}
     .source-actions{display:flex;gap:5px;flex:none}
+    .source-quick-actions{display:flex;gap:8px;margin-top:7px}
+    .source-text-btn{border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:999px;padding:4px 12px;font-size:12px;font-weight:800;line-height:1.4}
+    .source-text-btn.danger{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 35%,var(--border))}
     .mini-btn{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:var(--muted);background:var(--surface)}
     .mini-btn:active{background:var(--surface-3)}
     .switch{position:relative;width:48px;height:28px;flex:none}
@@ -155,6 +163,46 @@
     .switch span::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.25);transition:.2s}
     .switch input:checked + span{background:linear-gradient(135deg,var(--primary),var(--primary-2))}
     .switch input:checked + span::after{transform:translateX(20px)}
+    .tvbox-toolbar{display:flex;gap:8px;align-items:center;margin:12px 0 14px}
+    .tvbox-search{flex:1;min-width:0;display:flex;align-items:center;gap:8px;height:42px;padding:0 12px;border-radius:13px;background:var(--surface);border:1px solid var(--line)}
+    .tvbox-search input{border:0;outline:0;background:transparent;min-width:0;flex:1;color:var(--text)}
+    .tvbox-search input::placeholder{color:var(--faint)}
+    .tvbox-filter{display:flex;gap:7px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}
+    .tvbox-filter::-webkit-scrollbar{display:none}
+    .tvbox-config-card{padding:14px;border-radius:18px;background:var(--surface);border:1px solid var(--line);margin-bottom:12px}
+    .tvbox-config-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+    .tvbox-config-name{font-weight:850;font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis}
+    .tvbox-config-meta{color:var(--muted);font-size:12px;margin-top:4px;line-height:1.5}
+    .tvbox-site-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .tvbox-site-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:13px;display:flex;flex-direction:column;gap:9px;min-width:0}
+    .tvbox-site-card.is-disabled{opacity:.58}
+    .tvbox-site-title{font-weight:800;font-size:14px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:38px}
+    .tvbox-site-url{font-size:11px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .tvbox-badges{display:flex;flex-wrap:wrap;gap:5px}
+    .tvbox-badge{font-size:10px;font-weight:800;padding:3px 7px;border-radius:999px;background:var(--surface-2);color:var(--muted);border:1px solid var(--line)}
+    .tvbox-badge.ok{color:var(--success);border-color:rgba(52,211,153,.3);background:rgba(52,211,153,.08)}
+    .tvbox-badge.warn{color:var(--warning);border-color:rgba(251,191,36,.3);background:rgba(251,191,36,.08)}
+    .tvbox-badge.bad{color:var(--danger);border-color:rgba(251,113,133,.3);background:rgba(251,113,133,.08)}
+    .tvbox-site-actions{display:flex;gap:7px;align-items:center;margin-top:auto}
+    .tvbox-site-actions .btn{flex:1;min-height:36px;padding:0 10px;font-size:13px;border-radius:11px}
+    .tvbox-browse-head{display:flex;align-items:center;gap:10px;margin:10px 0 12px}
+    .tvbox-back{width:38px;height:38px;border-radius:12px;background:var(--surface);border:1px solid var(--line);display:grid;place-items:center;flex:none}
+    .tvbox-browse-title{min-width:0;flex:1;font-weight:850;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .tvbox-empty{padding:34px 18px;text-align:center;color:var(--muted);border:1px dashed var(--line-strong);border-radius:18px;background:var(--surface)}
+    .tvbox-empty strong{display:block;color:var(--text);font-size:16px;margin-bottom:6px}
+    .tvbox-load-more{margin:16px auto 8px;display:block;min-width:160px}
+    @media (min-width:768px){
+      .app{max-width:1180px}
+      main{padding-left:28px;padding-right:28px}
+      .grid{grid-template-columns:repeat(6,minmax(0,1fr));gap:16px}
+      .grid.two{grid-template-columns:repeat(4,minmax(0,1fr))}
+      .tvbox-site-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+      .topbar{padding-left:28px;padding-right:28px}
+    }
+    @media (min-width:1180px){
+      .grid{grid-template-columns:repeat(7,minmax(0,1fr))}
+      .tvbox-site-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+    }
     .sheet-mask,.modal-mask{position:fixed;inset:0;background:rgba(3,7,18,.58);backdrop-filter:blur(5px);z-index:200;opacity:0;pointer-events:none;transition:opacity .2s}
     .sheet-mask.show,.modal-mask.show{opacity:1;pointer-events:auto}
     .sheet{position:fixed;left:0;right:0;bottom:0;z-index:210;max-height:88vh;overflow:auto;border-radius:24px 24px 0 0;background:var(--surface);border:1px solid var(--line);border-bottom:0;transform:translateY(105%);transition:transform .24s cubic-bezier(.2,.8,.2,1);padding:8px 16px calc(20px + var(--safe-b));box-shadow:var(--shadow)}
@@ -302,6 +350,7 @@
       <section class="page" id="page-short" aria-label="短剧"></section>
       <section class="page" id="page-history" aria-label="历史与收藏"></section>
       <section class="page" id="page-mine" aria-label="我的"></section>
+      <section class="page" id="page-tvbox" aria-label="TVBox 站点"></section>
       <section class="page" id="page-detail" aria-label="影片详情"></section>
       <section class="page" id="page-play" aria-label="播放器"></section>
     </main>
@@ -351,6 +400,7 @@
       <form id="sourceForm" class="form-grid">
         <input type="hidden" id="sourceId" />
         <div class="field"><label for="sourceName">名称</label><input id="sourceName" maxlength="40" placeholder="例如：我的合法片库" required /></div>
+        <div class="field"><label for="sourceType">数据源类型</label><select id="sourceType"><option value="json">标准影视 JSON / CMS</option><option value="tvbox-config">TVBox 配置文件（站点索引）</option></select><div class="field-hint">TVBox 配置会先解析 sites，再进入具体标准接口；csp/Jar 等浏览器无法执行的站点会标记为不支持。</div></div>
         <p class="field-hint">字段映射可留空；常见的 <code>vod_name</code>、<code>vod_pic</code>、<code>vod_year</code>、<code>vod_play_from</code>、<code>vod_play_url</code> 等会自动识别。</p>
         <div class="field"><label for="sourceUrl">JSON 接口地址</label><input id="sourceUrl" inputmode="url" placeholder="https://example.com/list.json" required /><div class="field-hint">支持 {page} 占位；远程接口需允许跨域读取，HTTPS 页面不能请求 HTTP 接口。本地文件源不可直接改地址，可重新导入文件。</div><button type="button" class="btn btn-secondary btn-sm" id="reimportLocalBtn" data-action="reimportLocal" hidden>重新导入本地 JSON 文件</button></div>
         <div class="form-row">
@@ -383,6 +433,7 @@
         </div>
         <label class="setting-row"><span><span class="setting-label">启用此数据源</span><br><span class="setting-desc">关闭后不参与搜索和首页加载</span></span><span class="switch"><input id="sourceEnabled" type="checkbox" checked /><span></span></span></label>
         <div class="modal-actions">
+          <button type="button" class="btn btn-danger" id="deleteSourceInForm" data-action="deleteSource" hidden>删除此源</button>
           <button type="button" class="btn btn-secondary" data-action="closeModal">取消</button>
           <button type="submit" class="btn btn-primary">保存</button>
         </div>
@@ -439,12 +490,14 @@
     'use strict';
 
     const APP_VERSION = 2;
+    const BUILD_ID = '20261219-2300';
     const STORAGE_KEYS = {
       meta: 'legal_video_meta_v2',
       favorites: 'legal_video_favorites_v2',
       history: 'legal_video_history_v2',
       progress: 'legal_video_progress_v2',
       sources: 'legal_video_sources_v2',
+      tvbox: 'legal_video_tvbox_v2',
       live: 'legal_video_live_v2',
       settings: 'legal_video_settings_v2',
       searchHistory: 'legal_video_search_history_v2',
@@ -635,6 +688,7 @@
         name: String(item.name || '未命名源').slice(0, 60),
         url: item.local === true ? String(item.url || '') : safeUrl(item.url),
         group: String(item.group || '默认').slice(0, 30),
+        type: item.type === 'tvbox-config' ? 'tvbox-config' : 'json',
         enabled: item.enabled !== false,
         maxPages: Math.min(20, Math.max(1, Number(item.maxPages) || 1)),
         pageSize: Math.min(50, Math.max(1, Number(item.pageSize) || 20))
@@ -655,9 +709,21 @@
     }
 
     const localMovies = sanitizeMovieList(Store.read(STORAGE_KEYS.localMovies, []));
+    const tvboxCache = Store.read(STORAGE_KEYS.tvbox, {}) || {};
     const state = {
       movies: [...DEMO_MOVIES, ...localMovies],
       sources: sanitizeSources(Store.read(STORAGE_KEYS.sources, [])),
+      tvboxSites: Array.isArray(tvboxCache.sites) ? tvboxCache.sites : [],
+      tvboxActiveSiteId: tvboxCache.activeSiteId || '',
+      tvboxView: 'home',
+      tvboxCategory: '',
+      tvboxKeyword: '',
+      tvboxPage: 1,
+      tvboxPageCount: 1,
+      tvboxItems: [],
+      tvboxLoading: false,
+      tvboxFilter: 'all',
+      tvboxError: '',
       live: sanitizeLive(Store.read(STORAGE_KEYS.live, [])),
       favorites: sanitizeIdRecords(Store.read(STORAGE_KEYS.favorites, [])),
       history: sanitizeIdRecords(Store.read(STORAGE_KEYS.history, [])),
@@ -840,10 +906,365 @@
     }
 
     function normalizePayload(payload, cfg) {
+      if (payload && typeof payload === 'object' && !Array.isArray(payload)) {
+        if (Array.isArray(payload.sites) || Array.isArray(payload.lives) || payload.parses) {
+          throw new Error('这是 TVBox 配置文件，不是影片列表；请选择其中的标准影片接口，或使用 TVBox 适配模式');
+        }
+      }
       const listPath = cfg.listPath || 'data.list';
       const list = getDeep(payload, listPath) || getDeep(payload, 'data') || payload.list || payload.results || (Array.isArray(payload) ? payload : []);
       if (!Array.isArray(list)) throw new Error('未找到列表数组，请检查“列表路径”字段');
       return list.map((item, index) => normalizeItem(item, cfg, index)).filter(Boolean);
+    }
+
+    function persistTvbox() {
+      Store.write(STORAGE_KEYS.tvbox, {
+        sites: state.tvboxSites,
+        activeSiteId: state.tvboxActiveSiteId
+      });
+    }
+
+    function activeTvboxSite() {
+      return state.tvboxSites.find(site => site.id === state.tvboxActiveSiteId && site.enabled !== false) || null;
+    }
+
+    function normalizeTvboxSite(raw, config) {
+      const apiRaw = String(raw.api || '').trim();
+      const api = safeUrl(apiRaw);
+      const type = Number(raw.type);
+      const isCsp = /^csp_/i.test(apiRaw) || /\.(?:jar|js)(?:[?#]|$)/i.test(apiRaw);
+      const supported = Boolean(api) && !isCsp && type !== 3;
+      const existing = state.tvboxSites.find(item => item.id === `${config.id}:${String(raw.key || api)}`);
+      return {
+        id: `${config.id}:${String(raw.key || api)}`,
+        configId: config.id,
+        configName: config.name,
+        key: String(raw.key || raw.name || api),
+        name: String(raw.name || raw.key || '未命名站点').slice(0, 80),
+        api,
+        type: Number.isFinite(type) ? type : null,
+        searchable: raw.searchable !== 0,
+        quickSearch: raw.quickSearch !== 0,
+        filterable: raw.filterable !== 0,
+        supported,
+        direct: supported && (type === 0 || type === 1),
+        enabled: existing?.enabled !== false,
+        categories: Array.isArray(existing?.categories) ? existing.categories : [],
+        status: existing?.status || 'unknown',
+        lastError: existing?.lastError || '',
+        lastLoadedAt: existing?.lastLoadedAt || 0
+      };
+    }
+
+    function mergeTvboxSites(config, payload) {
+      const incoming = (payload.sites || []).filter(raw => raw && typeof raw === 'object').map(raw => normalizeTvboxSite(raw, config));
+      const incomingIds = new Set(incoming.map(site => site.id));
+      state.tvboxSites = [
+        ...incoming,
+        ...state.tvboxSites.filter(site => site.configId !== config.id || !incomingIds.has(site.id))
+      ];
+      persistTvbox();
+      return incoming;
+    }
+
+    async function loadTvboxConfig(source) {
+      const payload = await fetchJSON(source.url);
+      if (!payload || !Array.isArray(payload.sites)) throw new Error('TVBox 配置中未找到 sites 数组');
+      const sites = mergeTvboxSites(source, payload);
+      source.lastStatus = 'ok';
+      source.lastError = '';
+      source.lastLoadedAt = Date.now();
+      return { items: sites, hasMore: false };
+    }
+
+    function tvboxApiUrl(site, params = {}) {
+      if (!site?.api) throw new Error('该站点没有可用的 API 地址');
+      const url = new URL(site.api);
+      Object.entries(params).forEach(([key, value]) => {
+        if (value === undefined || value === null || value === '') return;
+        url.searchParams.set(key, String(value));
+      });
+      return url.href;
+    }
+
+    function normalizeTvboxCard(raw, site, index) {
+      if (!raw || typeof raw !== 'object') return null;
+      const vodId = String(raw.vod_id ?? raw.id ?? `${site.id}-${index}`);
+      const title = String(raw.vod_name || raw.name || raw.title || '未命名影片').slice(0, 120);
+      return {
+        id: `${site.id}:${vodId}`,
+        sourceId: site.id,
+        tvboxSiteId: site.id,
+        tvboxConfigId: site.configId,
+        tvboxVodId: vodId,
+        title,
+        cover: safeUrl(raw.vod_pic || raw.vod_pic_slide || raw.cover || raw.pic || raw.image || raw.thumbnail),
+        type: String(raw.vod_type || raw.type || raw.category || '影视'),
+        year: Number(raw.vod_year || raw.year) || '',
+        rating: raw.vod_score || raw.score || raw.rating || '',
+        desc: String(raw.vod_content || raw.vod_blurb || raw.desc || raw.synopsis || raw.overview || '暂无简介').slice(0, 3000),
+        actors: String(raw.vod_actor || raw.actors || '').slice(0, 300),
+        director: String(raw.vod_director || raw.director || '').slice(0, 200),
+        remarks: String(raw.vod_remarks || raw.remarks || '').slice(0, 80),
+        videoUrl: '',
+        lines: []
+      };
+    }
+
+    function upsertMovies(items) {
+      const map = new Map(state.movies.map(movie => [String(movie.id), movie]));
+      items.forEach(item => {
+        if (!item?.id) return;
+        const old = map.get(String(item.id));
+        map.set(String(item.id), old ? { ...old, ...item, lines: item.lines?.length ? item.lines : old.lines } : item);
+      });
+      state.movies = Array.from(map.values());
+    }
+
+    async function loadTvboxCategories(site) {
+      try {
+        const payload = await fetchJSON(tvboxApiUrl(site, { ac: 'list' }));
+        const classes = Array.isArray(payload.class) ? payload.class : Array.isArray(payload.data?.class) ? payload.data.class : [];
+        site.categories = classes.map(item => ({
+          id: String(item.type_id ?? item.id ?? ''),
+          name: String(item.type_name || item.name || '分类').slice(0, 30)
+        })).filter(item => item.id);
+      } catch {
+        site.categories = [];
+      }
+      persistTvbox();
+    }
+
+    async function fetchTvboxList(site, { page = 1, category = '', keyword = '' } = {}) {
+      const params = keyword
+        ? { ac: 'videolist', wd: keyword, pg: page }
+        : { ac: 'videolist', t: category, pg: page };
+      const payload = await fetchJSON(tvboxApiUrl(site, params));
+      const rawList = Array.isArray(payload.list) ? payload.list
+        : Array.isArray(payload.data?.list) ? payload.data.list
+        : Array.isArray(payload.results) ? payload.results
+        : [];
+      const items = rawList.map((raw, index) => normalizeTvboxCard(raw, site, index)).filter(Boolean);
+      const pageCount = Number(payload.pagecount || payload.data?.pagecount || 0);
+      return { items, pageCount };
+    }
+
+    async function loadTvboxBrowse(append = false) {
+      const site = activeTvboxSite();
+      if (!site) {
+        state.tvboxError = '请先选择一个支持的 TVBox 站点';
+        renderTvbox();
+        return;
+      }
+      if (state.tvboxLoading) return;
+      state.tvboxLoading = true;
+      state.tvboxError = '';
+      const nextPage = append ? state.tvboxPage + 1 : 1;
+      try {
+        const result = await fetchTvboxList(site, {
+          page: nextPage,
+          category: state.tvboxCategory,
+          keyword: state.tvboxKeyword
+        });
+        if (!append) {
+          state.tvboxItems = result.items;
+          state.tvboxPage = 1;
+        } else {
+          state.tvboxItems = [...state.tvboxItems, ...result.items];
+          state.tvboxPage = nextPage;
+        }
+        state.tvboxPageCount = result.pageCount;
+        upsertMovies(result.items);
+        site.status = 'ok';
+        site.lastError = '';
+        site.lastLoadedAt = Date.now();
+        if (!site.categories.length && !state.tvboxKeyword) await loadTvboxCategories(site);
+        Store.write(STORAGE_KEYS.sources, state.sources);
+        persistTvbox();
+      } catch (error) {
+        state.tvboxError = describeSourceError(error, site.api);
+        site.status = 'error';
+        site.lastError = state.tvboxError;
+        persistTvbox();
+      } finally {
+        state.tvboxLoading = false;
+        renderTvbox();
+      }
+    }
+
+    async function enterTvboxSite(siteId) {
+      const site = state.tvboxSites.find(item => item.id === siteId);
+      if (!site) return;
+      if (!site.supported) {
+        toast('该站点包含 Jar/Spider 或浏览器无法执行的类型', 'error');
+        return;
+      }
+      state.tvboxActiveSiteId = site.id;
+      state.tvboxView = 'browse';
+      state.tvboxCategory = '';
+      state.tvboxKeyword = '';
+      state.tvboxPage = 1;
+      state.tvboxItems = [];
+      state.tvboxError = '';
+      persistTvbox();
+      navigate('#/tvbox');
+      await loadTvboxBrowse(false);
+    }
+
+    async function openTvboxDetail(id) {
+      const card = getMovie(id);
+      if (!card?.tvboxSiteId) return;
+      const site = state.tvboxSites.find(item => item.id === card.tvboxSiteId);
+      if (!site) {
+        navigate('#/detail/' + encodeURIComponent(id));
+        return;
+      }
+      navigate('#/detail/' + encodeURIComponent(id));
+      state.current = card;
+      renderDetail();
+      try {
+        const payload = await fetchJSON(tvboxApiUrl(site, { ac: 'detail', ids: card.tvboxVodId || card.id }));
+        const raw = Array.isArray(payload.list) ? payload.list[0] : payload.data?.list?.[0] || null;
+        if (raw) {
+          const detail = normalizeItem(raw, { id: site.id });
+          const merged = {
+            ...card,
+            ...(detail || {}),
+            id: card.id,
+            sourceId: site.id,
+            tvboxSiteId: site.id,
+            tvboxConfigId: site.configId,
+            tvboxVodId: card.tvboxVodId
+          };
+          upsertMovies([merged]);
+          state.current = merged;
+          renderDetail();
+        }
+      } catch (error) {
+        toast('详情加载失败，已保留列表信息', 'error');
+      }
+    }
+
+    function renderTvbox() {
+      const page = $('#page-tvbox');
+      if (!page) return;
+      if (state.tvboxView === 'browse' && activeTvboxSite()) {
+        page.innerHTML = renderTvboxBrowse();
+        return;
+      }
+      state.tvboxView = 'home';
+      page.innerHTML = renderTvboxHome();
+    }
+
+    function renderTvboxHome() {
+      const configs = state.sources.filter(source => source.type === 'tvbox-config');
+      const keyword = (state.tvboxKeyword || '').trim().toLowerCase();
+      const allSites = state.tvboxSites.filter(site => {
+        if (state.tvboxFilter === 'supported' && !site.supported) return false;
+        if (state.tvboxFilter === 'unsupported' && site.supported) return false;
+        if (!keyword) return true;
+        return [site.name, site.api, site.configName, site.key].join(' ').toLowerCase().includes(keyword);
+      });
+      const counts = {
+        all: state.tvboxSites.length,
+        supported: state.tvboxSites.filter(site => site.supported).length,
+        unsupported: state.tvboxSites.filter(site => !site.supported).length
+      };
+      return `
+        <div class="section-head"><h2 class="section-title">TVBox 站点</h2><button class="section-more" data-action="openSourceSheet">仓库管理</button></div>
+        <form class="tvbox-search" id="tvboxSiteSearchForm">
+          <span>⌕</span>
+          <input id="tvboxSiteSearch" type="search" placeholder="搜索站点名称或接口地址" value="${esc(state.tvboxKeyword)}" />
+          <button class="btn btn-primary btn-sm" type="submit">搜索</button>
+        </form>
+        <div class="tvbox-filter">
+          ${[['all','全部'],['supported','可网页适配'],['unsupported','不支持纯网页']].map(([key,label]) => `
+            <button class="chip ${state.tvboxFilter === key ? 'active' : ''}" data-action="tvboxFilter" data-filter="${key}">${label} ${counts[key]}</button>
+          `).join('')}
+        </div>
+        ${configs.length ? configs.map(config => {
+          const configSites = state.tvboxSites.filter(site => site.configId === config.id);
+          const okCount = configSites.filter(site => site.supported).length;
+          return `
+            <div class="tvbox-config-card">
+              <div class="tvbox-config-head">
+                <div style="min-width:0">
+                  <div class="tvbox-config-name">${esc(config.name)}</div>
+                  <div class="tvbox-config-meta">${esc(config.url)}</div>
+                  <div class="tvbox-config-meta">已解析 ${configSites.length} 个站点，其中 ${okCount} 个可尝试网页适配</div>
+                </div>
+                <button class="btn btn-secondary btn-sm" data-action="refreshTvboxConfig" data-id="${esc(config.id)}">刷新</button>
+              </div>
+            </div>
+          `;
+        }).join('') : `
+          <div class="tvbox-empty">
+            <strong>还没有 TVBox 配置</strong>
+            <p>在仓库管理中添加 JSON 数据源，并把类型选择为“TVBox 配置文件”。</p>
+            <button class="btn btn-primary" data-action="openSourceModal">添加 TVBox 配置</button>
+          </div>
+        `}
+        <div class="section-head"><h2 class="section-title" style="font-size:18px">站点列表</h2><span class="section-more">${allSites.length} 个</span></div>
+        <div class="tvbox-site-grid">
+          ${allSites.length ? allSites.map(site => `
+            <article class="tvbox-site-card ${site.enabled === false ? 'is-disabled' : ''}">
+              <div class="tvbox-site-title">${esc(site.name)}</div>
+              <div class="tvbox-site-url" title="${esc(site.api)}">${esc(site.api)}</div>
+              <div class="tvbox-badges">
+                <span class="tvbox-badge ${site.supported ? 'ok' : 'bad'}">${site.supported ? '可尝试' : '不支持'}</span>
+                ${site.direct ? '<span class="tvbox-badge">标准接口</span>' : ''}
+                ${site.searchable ? '<span class="tvbox-badge">可搜索</span>' : ''}
+                ${site.status === 'error' ? '<span class="tvbox-badge bad">加载失败</span>' : ''}
+                ${site.status === 'ok' ? '<span class="tvbox-badge ok">已连接</span>' : ''}
+              </div>
+              <div class="tvbox-site-actions">
+                ${site.supported ? `<button class="btn btn-primary btn-sm" data-action="enterTvboxSite" data-id="${esc(site.id)}">进入</button>` : '<button class="btn btn-secondary btn-sm" disabled>不可网页执行</button>'}
+                <button class="btn btn-secondary btn-sm" data-action="toggleTvboxSite" data-id="${esc(site.id)}">${site.enabled === false ? '启用' : '停用'}</button>
+              </div>
+            </article>
+          `).join('') : `
+            <div class="tvbox-empty" style="grid-column:1/-1"><strong>没有匹配的站点</strong><p>换个关键词或筛选条件。</p></div>
+          `}
+        </div>
+      `;
+    }
+
+    function renderTvboxBrowse() {
+      const site = activeTvboxSite();
+      if (!site) return renderTvboxHome();
+      const categories = site.categories || [];
+      const items = state.tvboxItems;
+      return `
+        <div class="tvbox-browse-head">
+          <button class="tvbox-back" data-action="tvboxBack" aria-label="返回站点列表">‹</button>
+          <div class="tvbox-browse-title">${esc(site.name)}</div>
+          <button class="btn btn-secondary btn-sm" data-action="refreshTvboxSite" data-id="${esc(site.id)}">刷新</button>
+        </div>
+        <form class="tvbox-search" id="tvboxSearchForm">
+          <span>⌕</span>
+          <input id="tvboxSearchInput" type="search" placeholder="搜索当前站点" value="${esc(state.tvboxKeyword)}" />
+          <button class="btn btn-primary btn-sm" type="submit">搜索</button>
+        </form>
+        <div class="tvbox-filter">
+          <button class="chip ${!state.tvboxCategory && !state.tvboxKeyword ? 'active' : ''}" data-action="tvboxCategory" data-category="">推荐</button>
+          ${categories.map(category => `
+            <button class="chip ${state.tvboxCategory === category.id && !state.tvboxKeyword ? 'active' : ''}" data-action="tvboxCategory" data-category="${esc(category.id)}">${esc(category.name)}</button>
+          `).join('')}
+        </div>
+        ${state.tvboxLoading && !items.length ? skeletonGrid(6) : ''}
+        ${state.tvboxError && !items.length ? `
+          <div class="tvbox-empty">
+            <strong>加载失败</strong>
+            <p>${esc(state.tvboxError)}</p>
+            <button class="btn btn-primary" data-action="retryTvboxSite" data-id="${esc(site.id)}">重试</button>
+          </div>
+        ` : ''}
+        ${items.length ? `<div class="grid">${items.map(movie => posterCard(movie)).join('')}</div>` : ''}
+        ${state.tvboxLoading && items.length ? '<div class="tvbox-empty">正在加载更多…</div>' : ''}
+        ${!state.tvboxLoading && items.length && state.tvboxPage < (Number(state.tvboxPageCount) || 1) ? `
+          <button class="btn btn-secondary tvbox-load-more" data-action="loadTvboxMore">加载下一页</button>
+        ` : ''}
+      `;
     }
 
     function buildSourceUrl(source, page = 1) {
@@ -876,6 +1297,7 @@
         return `接口返回 HTTP ${status}，请检查地址、参数和服务状态`;
       }
       if (message === '接口返回的不是 JSON') return '返回内容不是 JSON：可能是登录页、错误页、鉴权页或接口地址错误';
+      if (message.includes('TVBox 配置')) return '返回的是 TVBox 站点/直播配置，不是可直接展示的影片列表；需要从 sites 中提取标准接口，或由系统支持 TVBox 适配';
       if (message.includes('未找到列表数组')) return '已收到 JSON，但未找到影片列表，请检查“列表路径”字段';
       if (message.includes('没有可识别的影片')) return '接口返回成功，但没有可播放条目，请检查影片字段、分集格式或过滤规则';
       return message;
@@ -944,8 +1366,16 @@
     }
 
     async function loadSource(source, page = 1) {
+      if (source.type === 'tvbox-config') {
+        return loadTvboxConfig(source);
+      }
       const url = buildSourceUrl(source, page);
       const payload = await fetchJSON(url);
+      if (source.type !== 'tvbox-config' && payload && Array.isArray(payload.sites)) {
+        source.type = 'tvbox-config';
+        Store.write(STORAGE_KEYS.sources, state.sources);
+        return loadTvboxConfig(source);
+      }
       const items = normalizePayload(payload, source);
       if (!items.length) throw new Error('接口返回成功，但没有可识别的影片');
 
@@ -1007,7 +1437,7 @@
     }
 
     async function loadMoreSources() {
-      const candidates = state.sources.filter(s => s.enabled !== false && !s.local && s.hasMore && (state.sourcePage[s.id] || 1) < (Number(s.maxPages) || 3));
+      const candidates = state.sources.filter(s => s.enabled !== false && !s.local && s.type !== 'tvbox-config' && s.hasMore && (state.sourcePage[s.id] || 1) < (Number(s.maxPages) || 3));
       if (!candidates.length) return;
       const loadToken = ++state.sourceLoadToken;
       state.loadingMore = true;
@@ -1386,6 +1816,7 @@
           <div class="section-head" style="margin:0 0 10px"><h2 class="section-title" style="font-size:18px">数据与存储</h2></div>
           <div style="display:grid;gap:10px">
             <button class="btn btn-secondary btn-block" type="button" data-action="openSourceSheet">仓库管理（${enabledCount}/${sourceCount} 启用）</button>
+            <button class="btn btn-secondary btn-block" type="button" data-action="openTvbox">TVBox 站点管理</button>
             <button class="btn btn-secondary btn-block" type="button" data-action="exportData">导出全部本地数据</button>
             <button class="btn btn-secondary btn-block" type="button" data-action="importFile">导入备份或 JSON</button>
             <button class="btn btn-danger btn-block" type="button" data-action="resetAll">清空本地数据</button>
@@ -1396,7 +1827,7 @@
           <p class="safe-note">iOS 需用 Safari 打开并通过“分享 → 添加到主屏幕”安装；安卓 Chrome 可使用“安装应用”。局域网 HTTP 可测试页面，但 Service Worker、离线缓存和安装提示通常要求 HTTPS 或 localhost。</p>
           <button class="btn btn-primary btn-block" type="button" data-action="installPWA" style="margin-top:12px">安装到主屏幕</button>
         </div>
-        <div class="footer">版本 v${APP_VERSION}.0 · 合法学习原型<br>不提供盗版影视、网盘解析、破解接口或侵权资源。</div>
+        <div class="footer">版本 v${APP_VERSION}.0 · 构建号 ${BUILD_ID} · 合法学习原型<br>不提供盗版影视、网盘解析、破解接口或侵权资源。</div>
       `;
     }
 
@@ -1685,11 +2116,16 @@
             <div class="source-row" style="margin-top:0;border:0;border-radius:0;background:transparent">
               <div class="source-icon">${initial}</div>
               <div class="source-main">
-                <div class="source-name">${esc(source.name)} ${source.enabled === false ? '<span class="meta-pill" style="font-size:10px">已停用</span>' : ''}</div>
-                <div class="source-meta" title="${esc(source.lastError || '')}"><span class="status-dot status-${source.lastStatus === 'ok' ? 'ok' : source.lastStatus === 'error' ? 'error' : 'unknown'}"></span>${esc(statusText)}</div>
+                <div class="source-name">${esc(source.name)} ${source.type === 'tvbox-config' ? '<span class="meta-pill" style="font-size:10px">TVBox</span>' : ''} ${source.enabled === false ? '<span class="meta-pill" style="font-size:10px">已停用</span>' : ''}</div>
+                <div class="source-meta${source.lastStatus === 'error' ? ' source-error-text' : ''}" title="${esc(source.lastError || '')}"${source.lastStatus === 'error' ? ` data-action="diagnoseSource" data-id="${esc(source.id)}" role="button" tabindex="0"` : ''}><span class="status-dot status-${source.lastStatus === 'ok' ? 'ok' : source.lastStatus === 'error' ? 'error' : 'unknown'}"></span>${esc(statusText)}${source.lastStatus === 'error' ? ' <span class="diagnose-link">查看诊断</span>' : ''}</div>
                 <div class="source-meta" style="margin-top:3px">${esc(source.url)}</div>
+                <div class="source-quick-actions">
+                  <button class="source-text-btn" type="button" data-action="editSource" data-id="${esc(source.id)}">编辑</button>
+                  <button class="source-text-btn danger" type="button" data-action="deleteSource" data-id="${esc(source.id)}">删除</button>
+                </div>
               </div>
               <div class="source-actions">
+                ${source.type === 'tvbox-config' ? `<button class="mini-btn" type="button" aria-label="管理 TVBox 站点" data-action="openTvboxConfig" data-id="${esc(source.id)}">🧩</button>` : ''}
                 ${source.lastStatus === 'error' ? `<button class="mini-btn" type="button" aria-label="查看诊断" data-action="diagnoseSource" data-id="${esc(source.id)}">!</button>` : ''}
                 <button class="mini-btn" type="button" aria-label="复制地址" data-action="copySource" data-id="${esc(source.id)}">⧉</button>
                 ${source.local ? '<button class="mini-btn" type="button" aria-label="本地文件" disabled>📄</button>' : `<button class="mini-btn" type="button" aria-label="测试" data-action="testSource" data-id="${esc(source.id)}">↻</button>`}
@@ -1708,10 +2144,12 @@
 
     function openSourceModal(id) {
       const source = id ? state.sources.find(item => item.id === id) : null;
-      $('#sourceModalTitle').textContent = source ? '编辑数据源' : '添加 JSON 数据源';
+      $('#sourceModalTitle').textContent = source ? '编辑数据源' : '添加数据源';
       $('#sourceForm').reset();
       $('#sourceId').value = source?.id || '';
       $('#sourceName').value = source?.name || '';
+      $('#sourceType').value = source?.type === 'tvbox-config' ? 'tvbox-config' : 'json';
+      $('#sourceUrl').placeholder = $('#sourceType').value === 'tvbox-config' ? 'https://example.com/tvbox.json' : 'https://example.com/list.json?page={page}';
       $('#sourceUrl').value = source?.url || '';
       $('#sourceUrl').disabled = Boolean(source?.local);
       $('#reimportLocalBtn').hidden = !source?.local;
@@ -1731,6 +2169,9 @@
       $('#listPath').value = source?.listPath || 'data.list';
       $('#maxPages').value = source?.maxPages || 3;
       $('#sourceEnabled').checked = source ? source.enabled !== false : true;
+      const deleteInForm = $('#deleteSourceInForm');
+      deleteInForm.hidden = !source;
+      deleteInForm.dataset.id = source?.id || '';
       openModal('sourceModal');
     }
 
@@ -1740,6 +2181,7 @@
       const data = {
         name: $('#sourceName').value.trim(),
         url: $('#sourceUrl').value.trim(),
+        type: $('#sourceType').value === 'tvbox-config' ? 'tvbox-config' : 'json',
         group: $('#sourceGroup').value.trim() || '默认',
         pageParam: $('#sourcePageParam').value.trim() || 'page',
         titleField: $('#titleField').value.trim() || 'title',
@@ -1826,6 +2268,11 @@
           if (payload.app === 'legal-video-pwa' && payload.data) {
             const data = payload.data;
             if (Array.isArray(data.sources)) state.sources = sanitizeSources(mergeSources(state.sources, data.sources));
+            if (data.tvbox && Array.isArray(data.tvbox.sites)) {
+              state.tvboxSites = data.tvbox.sites;
+              state.tvboxActiveSiteId = data.tvbox.activeSiteId || '';
+              persistTvbox();
+            }
             if (Array.isArray(data.live)) state.live = sanitizeLive(mergeLive(state.live, data.live));
             if (Array.isArray(data.favorites)) state.favorites = sanitizeIdRecords(data.favorites);
             if (Array.isArray(data.history)) state.history = sanitizeIdRecords(data.history);
@@ -1999,6 +2446,7 @@
           history: state.history,
           progress: state.progress,
           sources: state.sources,
+          tvbox: { sites: state.tvboxSites, activeSiteId: state.tvboxActiveSiteId },
           live: state.live,
           settings: state.settings,
           searchHistory: state.searchHistory,
@@ -2035,6 +2483,7 @@
       short: { title: '短剧', tab: 'short' },
       history: { title: '历史与收藏', tab: 'history' },
       mine: { title: '我的', tab: 'mine' },
+      tvbox: { title: 'TVBox 站点', tab: '' },
       detail: { title: '影片详情', tab: '' },
       play: { title: '播放', tab: '' }
     };
@@ -2072,6 +2521,7 @@
       else if (page === 'short') renderShort();
       else if (page === 'history') renderHistory();
       else if (page === 'mine') renderMine();
+      else if (page === 'tvbox') renderTvbox();
       else if (page === 'detail') {
         state.current = getMovie(id);
         state.currentLine = Number(params.line) || 0;
@@ -2163,7 +2613,26 @@
       $('#confirmOk').addEventListener('click', () => resolveConfirm(true));
 
       $('#sourceForm').addEventListener('submit', saveSource);
+      $('#sourceType').addEventListener('change', event => {
+        const isTvbox = event.target.value === 'tvbox-config';
+        $('#sourceUrl').placeholder = isTvbox ? 'https://example.com/tvbox.json' : 'https://example.com/list.json?page={page}';
+      });
       $('#liveForm').addEventListener('submit', saveLive);
+      document.addEventListener('submit', event => {
+        if (event.target.id === 'tvboxSiteSearchForm') {
+          event.preventDefault();
+          state.tvboxKeyword = $('#tvboxSiteSearch').value.trim();
+          renderTvbox();
+        }
+        if (event.target.id === 'tvboxSearchForm') {
+          event.preventDefault();
+          state.tvboxKeyword = $('#tvboxSearchInput').value.trim();
+          state.tvboxCategory = '';
+          state.tvboxPage = 1;
+          state.tvboxItems = [];
+          loadTvboxBrowse(false);
+        }
+      });
 
       document.addEventListener('click', event => {
         const actionEl = event.target.closest('[data-action],[data-route]');
@@ -2180,9 +2649,68 @@
             state.category = actionEl.dataset.category;
             navigate('#/home');
             break;
-          case 'openDetail':
-            navigate('#/detail/' + encodeURIComponent(id));
+          case 'openDetail': {
+            const movie = getMovie(id);
+            if (movie?.tvboxSiteId) openTvboxDetail(id);
+            else navigate('#/detail/' + encodeURIComponent(id));
             break;
+          }
+          case 'openTvbox':
+            state.tvboxView = 'home';
+            state.tvboxError = '';
+            navigate('#/tvbox');
+            break;
+          case 'openTvboxConfig':
+            closeSheet();
+            state.tvboxView = 'home';
+            navigate('#/tvbox');
+            break;
+          case 'tvboxFilter':
+            state.tvboxFilter = actionEl.dataset.filter || 'all';
+            renderTvbox();
+            break;
+          case 'enterTvboxSite':
+            enterTvboxSite(id);
+            break;
+          case 'tvboxBack':
+            state.tvboxView = 'home';
+            state.tvboxActiveSiteId = '';
+            persistTvbox();
+            navigate('#/tvbox');
+            break;
+          case 'tvboxCategory':
+            state.tvboxCategory = actionEl.dataset.category || '';
+            state.tvboxKeyword = '';
+            state.tvboxPage = 1;
+            state.tvboxItems = [];
+            loadTvboxBrowse(false);
+            break;
+          case 'loadTvboxMore':
+            loadTvboxBrowse(true);
+            break;
+          case 'retryTvboxSite':
+          case 'refreshTvboxSite':
+            state.tvboxPage = 1;
+            state.tvboxItems = [];
+            loadTvboxBrowse(false);
+            break;
+          case 'refreshTvboxConfig': {
+            const source = state.sources.find(item => item.id === id);
+            if (source) loadTvboxConfig(source).then(() => {
+              toast('TVBox 配置已刷新', 'success');
+              renderTvbox();
+            }).catch(error => toast('刷新失败：' + describeSourceError(error, source.url), 'error'));
+            break;
+          }
+          case 'toggleTvboxSite': {
+            const site = state.tvboxSites.find(item => item.id === id);
+            if (!site) break;
+            site.enabled = site.enabled === false;
+            if (site.enabled === false && state.tvboxActiveSiteId === site.id) state.tvboxActiveSiteId = '';
+            persistTvbox();
+            renderTvbox();
+            break;
+          }
           case 'dismissResume': {
             const dockButton = $('#resumeDock [data-action="resume"]');
             state.dismissedResumeId = dockButton?.dataset.id || null;
@@ -2342,12 +2870,18 @@
             ).then(ok => {
               if (!ok) return;
               state.sources = state.sources.filter(s => s.id !== id);
+              const removedSites = state.tvboxSites.filter(site => site.configId === id);
+              const removedSiteIds = new Set(removedSites.map(site => site.id));
+              state.tvboxSites = state.tvboxSites.filter(site => site.configId !== id);
+              if (removedSiteIds.has(state.tvboxActiveSiteId)) state.tvboxActiveSiteId = '';
+              state.movies = state.movies.filter(movie => !removedSiteIds.has(movie.sourceId) && movie.tvboxConfigId !== id);
               if (isLocal) {
                 state.localMovies = state.localMovies.filter(movie => movie.sourceId !== id);
-                state.movies = state.movies.filter(movie => movie.sourceId !== id);
                 Store.write(STORAGE_KEYS.localMovies, state.localMovies);
               }
               Store.write(STORAGE_KEYS.sources, state.sources);
+              persistTvbox();
+              closeModal('sourceModal');
               renderSourceSheet();
               renderHome();
               toast('数据源已删除');

@@ -26,6 +26,7 @@ robots.txt
 - `README.md`：说明文档。
 - `DEPLOY.md`：本部署步骤。
 - `test-source.json`：公开测试源，仅包含公开测试视频，可保留，也可删除。
+- `source-tools/tvbox-configs.json`：TVBox 配置索引导入示例。
 - `proxy-example.mjs`：服务端代理示例，GitHub Pages 不能运行它。
 
 不要上传：
@@ -158,6 +159,14 @@ GitHub Pages 只能托管静态文件，不能运行 Node.js 代理。
 - 最近错误信息。
 
 如果源是 HTTP 地址，而 GitHub Pages 是 HTTPS，浏览器会拦截混合内容。需要把源改成 HTTPS，或部署自有代理。
+
+### TVBox 配置
+
+1. 进入“我的 → 导入备份或 JSON”，选择 `source-tools/tvbox-configs.json`。
+2. 也可以在“仓库管理 → 添加”中把类型选择为 `TVBox 配置文件（站点索引）`。
+3. 导入后进入“我的 → TVBox 站点管理”。
+4. 选择标记为“可尝试/标准接口”的站点进入分类、搜索和详情。
+5. 标记为“不支持”的 `csp_*`、Jar、本地服务或加密站点，不能仅凭静态网页直接运行。
 
 ## 9. 测试完成后关闭
 
