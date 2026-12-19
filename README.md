@@ -68,17 +68,18 @@ PWA 的 Service Worker、离线缓存和完整安装能力建议在 HTTPS 域名
 系统支持导入 `sites` 结构的 TVBox 配置，但只适配浏览器可直接请求的标准 CMS/JSON 接口。
 
 1. 在“仓库管理 → 添加”中选择类型为 `TVBox 配置文件（站点索引）`。
-2. 也可以导入 `source-tools/tvbox-configs.json`，或直接导入包含 `sites` 或 `urls` 的配置 JSON；系统会自动识别类型。
-3. 如果是 `{ "urls": [...] }` 索引，系统会继续读取每个子配置。某个子配置失败时，只要还有成功子配置，源状态会显示为“部分可用”，并可在 TVBox 页面展开“子配置状态”查看具体错误。
-4. 支持本地 TVBox 配置文件导入；带 `//` 注释、字符串内换行等常见 JSONC 写法会先做容错处理。
-5. `type=1` 的 JSON CMS 站点可尝试适配；`type=0` XML、`csp_*`、`.jar/.js`、本地服务和加密接口会标记为不支持，不会伪装成可播放站点。
-6. 导入后进入“我的 → TVBox 站点管理”，选择状态为“可尝试/标准接口”的站点。
-4. 标准站点会尝试调用：
+2. 也可以导入 `source-tools/tvbox-configs.json`，或直接导入包含 `sites` 或 `urls` 的配置 JSON；`{ "data": { "sites": [...] } }`、`{ "data": { "urls": [...] } }` 等包装结构会在限定层级内自动解包。识别会结合 `name`、`api`、`key`、`type`、`url` 等 TVBox 特征，避免把普通影片列表里的播放地址 `urls` 误判成 TVBox 索引。
+3. 如果是 `{ "urls": [...] }` 索引，系统会继续读取每个子配置。某个子配置失败时，只要还有成功子配置，源状态会显示为“部分可用”，并可在 TVBox 页面展开“子配置状态”查看原始地址、实际访问地址和错误。
+4. 对 HTTPS 页面中的 HTTP 子配置，系统会在原地址失败后尝试将协议升级为 HTTPS；只有目标域名本身支持 HTTPS 且允许跨域时才会成功。
+5. 支持本地 TVBox 配置文件导入；带 `//` 注释、尾逗号等常见 JSONC 写法会先做容错处理。
+6. `type=1` 的 JSON CMS 站点可尝试适配；`type=0` XML、`csp_*`、`.jar/.js`、本地服务和加密接口会标记为不支持，不会伪装成可播放站点。
+7. 导入后进入“我的 → TVBox 站点管理”，选择状态为“可尝试/标准接口”的站点。
+8. 标准站点会尝试调用：
    - `ac=list` 获取分类；
    - `ac=videolist&t=分类&pg=页码` 获取列表；
    - `ac=videolist&wd=关键词&pg=页码` 搜索；
    - `ac=detail&ids=影片ID` 获取详情和播放地址。
-5. `csp_*`、`.jar`、本地服务、加密签名、登录鉴权或需要特殊请求头的站点，不能在纯静态网页中直接执行；需要你自己的服务端代理或专门适配层。
+9. `csp_*`、`.jar`、本地服务、加密签名、登录鉴权或需要特殊请求头的站点，不能在纯静态网页中直接执行；需要你自己的服务端代理或专门适配层。
 
 TVBox 配置中的 `lives`、`parses` 不会自动变成影片列表；直播源仍可在“直播”模块单独导入 M3U/M3U8。
 
@@ -235,10 +236,12 @@ legal-video-pwa/
 │       ├── ofind-merged-https.json
 │       ├── ofind-tvbox-standard-https.json
 │       ├── ofind-site-check.csv
-│       └── ofind-child-check.csv
+│       ├── ofind-child-check.csv
+│       └── ofind-source-report.xlsx
 └── icons/
     ├── icon.svg
     ├── icon-192.png
     ├── icon-512.png
-    └── icon-maskable-512.png
+    ├── icon-maskable-512.png
+    └── apple-touch-icon.png
 ```

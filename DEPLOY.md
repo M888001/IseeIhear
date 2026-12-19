@@ -15,6 +15,7 @@ icons/
   icon-192.png
   icon-512.png
   icon-maskable-512.png
+  apple-touch-icon.png
 .nojekyll
 robots.txt
 .gitignore
@@ -162,12 +163,13 @@ GitHub Pages 只能托管静态文件，不能运行 Node.js 代理。
 
 ### TVBox 配置
 
-1. 进入“我的 → 导入备份或 JSON”，选择 `source-tools/tvbox-configs.json`。
+1. 进入“我的 → 导入备份或 JSON”，选择 `source-tools/tvbox-configs.json`，也可直接导入 `source-tools/ofind/ofind-sources.json` 或 `ofind-tvbox-standard-https.json`。
 2. 也可以在“仓库管理 → 添加”中把类型选择为 `TVBox 配置文件（站点索引）`。
-3. 如果配置是 `{ "urls": [...] }` 索引，系统会继续读取二级子配置；部分子配置失败时会显示“部分可用”，可展开“子配置状态”查看失败地址。
-4. 导入后进入“我的 → TVBox 站点管理”。
-5. 选择标记为“可尝试/标准接口”的站点进入分类、搜索和详情。
-6. 标记为“不支持”的 `csp_*`、Jar、本地服务或加密站点，不能仅凭静态网页直接运行。
+3. 如果配置是 `{ "urls": [...] }` 索引，或外层包裹了 `data.sites` / `data.urls` 等结构，系统会按 TVBox 的 `name`、`api`、`key`、`type`、`url` 等特征自动解包并继续读取二级子配置；部分子配置失败时会显示“部分可用”，可展开“子配置状态”查看原始地址、实际访问地址、HTTP→HTTPS 尝试和失败原因。
+4. HTTPS 页面请求 HTTP 子配置被拦截时，系统会自动尝试同域名的 HTTPS 地址；若目标服务没有 HTTPS、证书异常或未开放 CORS，仍需自有代理转发。
+5. 导入后进入“我的 → TVBox 站点管理”。
+6. 选择标记为“可尝试/标准接口”的站点进入分类、搜索和详情。
+7. 标记为“不支持”的 `csp_*`、Jar、本地服务或加密站点，不能仅凭静态网页直接运行。
 
 ## 9. 测试完成后关闭
 

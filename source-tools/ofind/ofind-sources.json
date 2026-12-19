@@ -1,27 +1,52 @@
 {
   "app": "legal-video-pwa",
   "version": 1,
-  "exportedAt": "2026-12-19T23:25:14",
+  "exportedAt": "2026-12-19T23:48:29+08:00",
   "data": {
     "sources": [
       {
-        "id": "ofind-merged-index",
-        "name": "ofind 聚合索引（HTTPS 精简）",
-        "url": "https://ofind.cn/juhe-subhub/merged.json",
+        "id": "ofind-merged-https-clean",
+        "name": "ofind 合并索引·HTTPS精简",
+        "url": "https://m888001.github.io/Iseelhear/source-tools/ofind/ofind-merged-https.json",
         "type": "tvbox-config",
         "group": "ofind",
         "enabled": true,
         "maxPages": 3
       },
       {
-        "id": "ofind-tvbox-standard",
-        "name": "ofind 标准 JSON 站点（HTTPS 精简）",
-        "url": "https://ofind.cn/juhe-subhub/tvbox.json",
+        "id": "ofind-tvbox-standard-https-clean",
+        "name": "ofind 标准JSON站点·HTTPS精简",
+        "url": "https://m888001.github.io/Iseelhear/source-tools/ofind/ofind-tvbox-standard-https.json",
         "type": "tvbox-config",
         "group": "ofind",
         "enabled": true,
         "maxPages": 3
+      },
+      {
+        "id": "ofind-raw-merged",
+        "name": "ofind 原始合并索引（含HTTP子配置）",
+        "url": "https://ofind.cn/juhe-subhub/merged.json",
+        "type": "tvbox-config",
+        "group": "ofind-原始地址",
+        "enabled": false,
+        "maxPages": 3
+      },
+      {
+        "id": "ofind-raw-tvbox",
+        "name": "ofind 原始TVBox全量配置（含Jar/Spider）",
+        "url": "https://ofind.cn/juhe-subhub/tvbox.json",
+        "type": "tvbox-config",
+        "group": "ofind-原始地址",
+        "enabled": false,
+        "maxPages": 3
       }
+    ]
+  },
+  "_meta": {
+    "note": "前两项为同站 HTTPS 精简配置，适合在 GitHub Pages 中直接读取；后两项保留原始地址，默认停用，HTTP/CORS/Jar/Spider 等限制需自行代理或更换为标准接口。",
+    "cleanedFiles": [
+      "ofind-merged-https.json",
+      "ofind-tvbox-standard-https.json"
     ]
   }
 }
