@@ -150,6 +150,7 @@
     .status-dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:5px;vertical-align:1px}
     .status-ok{background:var(--success)}
     .status-error{background:var(--danger)}
+    .status-partial{background:var(--warning)}
     .status-unknown{background:var(--faint)}
     .source-actions{display:flex;gap:5px;flex:none}
     .source-quick-actions{display:flex;gap:8px;margin-top:7px}
@@ -171,6 +172,15 @@
     .tvbox-filter::-webkit-scrollbar{display:none}
     .tvbox-config-card{padding:14px;border-radius:18px;background:var(--surface);border:1px solid var(--line);margin-bottom:12px}
     .tvbox-config-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+    .tvbox-index-details{margin-top:9px;border-top:1px solid var(--line);padding-top:8px}
+    .tvbox-index-details summary{cursor:pointer;color:var(--muted);font-size:12px;font-weight:700;user-select:none}
+    .tvbox-index-list{display:grid;gap:7px;margin-top:9px}
+    .tvbox-index-item{padding:8px 10px;border-radius:12px;background:var(--bg);border:1px solid var(--line);min-width:0}
+    .tvbox-index-item>div{font-size:12px;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .tvbox-index-item small{display:block;margin-top:3px;color:var(--muted);font-size:11px;line-height:1.45;word-break:break-word}
+    .tvbox-index-item.is-error{border-color:color-mix(in srgb,var(--danger) 35%,var(--line))}
+    .tvbox-index-item.is-error small{color:var(--danger)}
+    .tvbox-site-child{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .tvbox-config-name{font-weight:850;font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis}
     .tvbox-config-meta{color:var(--muted);font-size:12px;margin-top:4px;line-height:1.5}
     .tvbox-site-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -490,7 +500,7 @@
     'use strict';
 
     const APP_VERSION = 2;
-    const BUILD_ID = '20261219-2300';
+    const BUILD_ID = '20261219-2345';
     const STORAGE_KEYS = {
       meta: 'legal_video_meta_v2',
       favorites: 'legal_video_favorites_v2',
@@ -714,6 +724,7 @@
       movies: [...DEMO_MOVIES, ...localMovies],
       sources: sanitizeSources(Store.read(STORAGE_KEYS.sources, [])),
       tvboxSites: Array.isArray(tvboxCache.sites) ? tvboxCache.sites : [],
+      tvboxIndexes: Array.isArray(tvboxCache.indexes) ? tvboxCache.indexes : [],
       tvboxActiveSiteId: tvboxCache.activeSiteId || '',
       tvboxView: 'home',
       tvboxCategory: '',
@@ -907,7 +918,7 @@
 
     function normalizePayload(payload, cfg) {
       if (payload && typeof payload === 'object' && !Array.isArray(payload)) {
-        if (Array.isArray(payload.sites) || Array.isArray(payload.lives) || payload.parses) {
+        if (Array.isArray(payload.sites) || Array.isArray(payload.urls) || Array.isArray(payload.lives) || payload.parses) {
           throw new Error('这是 TVBox 配置文件，不是影片列表；请选择其中的标准影片接口，或使用 TVBox 适配模式');
         }
       }
@@ -920,8 +931,23 @@
     function persistTvbox() {
       Store.write(STORAGE_KEYS.tvbox, {
         sites: state.tvboxSites,
+        indexes: state.tvboxIndexes,
         activeSiteId: state.tvboxActiveSiteId
       });
+    }
+
+    function shortHash(value) {
+      let hash = 5381;
+      const text = String(value || '');
+      for (let i = 0; i < text.length; i += 1) {
+        hash = ((hash << 5) + hash + text.charCodeAt(i)) >>> 0;
+      }
+      return hash.toString(36);
+    }
+
+    function tvboxNamespaceFor(config, url) {
+      const base = String(config?.namespace || config?.id || 'tvbox');
+      return `${base}:${shortHash(url)}`;
     }
 
     function activeTvboxSite() {
@@ -934,11 +960,16 @@
       const type = Number(raw.type);
       const isCsp = /^csp_/i.test(apiRaw) || /\.(?:jar|js)(?:[?#]|$)/i.test(apiRaw);
       const supported = Boolean(api) && !isCsp && type !== 3;
-      const existing = state.tvboxSites.find(item => item.id === `${config.id}:${String(raw.key || api)}`);
+      const namespace = String(config.namespace || '');
+      const siteKey = String(raw.key || api);
+      const existing = state.tvboxSites.find(item => item.id === `${config.id}${namespace ? `:${namespace}` : ''}:${siteKey}`);
       return {
-        id: `${config.id}:${String(raw.key || api)}`,
+        id: `${config.id}${namespace ? `:${namespace}` : ''}:${siteKey}`,
         configId: config.id,
+        namespace,
         configName: config.name,
+        childName: config.childName || '',
+        sourceUrl: config.sourceUrl || config.url || '',
         key: String(raw.key || raw.name || api),
         name: String(raw.name || raw.key || '未命名站点').slice(0, 80),
         api,
@@ -957,24 +988,142 @@
     }
 
     function mergeTvboxSites(config, payload) {
+      const namespace = String(config.namespace || '');
       const incoming = (payload.sites || []).filter(raw => raw && typeof raw === 'object').map(raw => normalizeTvboxSite(raw, config));
       const incomingIds = new Set(incoming.map(site => site.id));
       state.tvboxSites = [
         ...incoming,
-        ...state.tvboxSites.filter(site => site.configId !== config.id || !incomingIds.has(site.id))
+        ...state.tvboxSites.filter(site => {
+          if (site.configId !== config.id) return true;
+          if ((site.namespace || '') !== namespace) return true;
+          return !incomingIds.has(site.id);
+        })
       ];
       persistTvbox();
       return incoming;
     }
 
+    function upsertTvboxIndex(config, item) {
+      const url = safeUrl(item?.url || '');
+      if (!url) return null;
+      const parentNamespace = String(config.namespace || '');
+      const namespace = tvboxNamespaceFor(config, url);
+      const record = {
+        id: `${config.id}:${shortHash(url)}`,
+        configId: config.id,
+        parentNamespace,
+        namespace,
+        name: String(item?.name || config.childName || url).slice(0, 80),
+        url,
+        status: item?.status || 'unknown',
+        count: Number(item?.count) || 0,
+        error: String(item?.error || '').slice(0, 500),
+        lastLoadedAt: Date.now()
+      };
+      state.tvboxIndexes = [
+        ...state.tvboxIndexes.filter(index => index.id !== record.id),
+        record
+      ];
+      persistTvbox();
+      return record;
+    }
+
+    async function resolveTvboxIndex(config, payload, options = {}) {
+      const depth = Number(options.depth) || 0;
+      const visited = options.visited instanceof Set ? options.visited : new Set();
+      const parentNamespace = String(config.namespace || '');
+      const children = (Array.isArray(payload.urls) ? payload.urls : []).slice(0, 30);
+
+      state.tvboxIndexes = state.tvboxIndexes.filter(index => !(
+        index.configId === config.id && (index.parentNamespace || '') === parentNamespace
+      ));
+
+      let cursor = 0;
+      const worker = async () => {
+        while (cursor < children.length) {
+          const child = children[cursor++];
+          const url = safeUrl(child?.url);
+          const name = String(child?.name || url || '未命名子配置').slice(0, 80);
+          if (!url) {
+            upsertTvboxIndex(config, { name, url: '', status: 'error', error: '子配置地址为空或不合法' });
+            continue;
+          }
+          if (visited.has(url)) {
+            upsertTvboxIndex(config, { name, url, status: 'skipped', error: '重复地址，已跳过' });
+            continue;
+          }
+          visited.add(url);
+          try {
+            const childPayload = await fetchJSON(url, 10000);
+            const childConfig = {
+              ...config,
+              namespace: tvboxNamespaceFor(config, url),
+              childName: name,
+              sourceUrl: url
+            };
+            if (Array.isArray(childPayload?.sites)) {
+              const sites = mergeTvboxSites(childConfig, childPayload);
+              upsertTvboxIndex(config, { name, url, status: 'ok', count: sites.length });
+            } else if (Array.isArray(childPayload?.urls) && depth < 2) {
+              const nested = await resolveTvboxIndex(childConfig, childPayload, { depth: depth + 1, visited });
+              upsertTvboxIndex(config, {
+                name,
+                url,
+                status: nested.failed ? 'partial' : 'ok',
+                count: nested.success,
+                error: nested.failed ? `${nested.failed} 个下级配置失败` : ''
+              });
+            } else if (Array.isArray(childPayload?.lives) || childPayload?.parses) {
+              throw new Error('该配置主要是直播或解析规则，没有可直接适配的 sites');
+            } else {
+              throw new Error('子配置未包含 sites 或 urls 数组');
+            }
+          } catch (error) {
+            upsertTvboxIndex(config, { name, url, status: 'error', error: error?.message || '读取失败' });
+          }
+        }
+      };
+
+      await Promise.all(Array.from({ length: Math.min(4, children.length) }, worker));
+      persistTvbox();
+
+      const records = state.tvboxIndexes.filter(index => (
+        index.configId === config.id && (index.parentNamespace || '') === parentNamespace
+      ));
+      const success = records.filter(index => ['ok', 'partial', 'skipped'].includes(index.status) && index.status !== 'skipped').length;
+      const failed = records.filter(index => index.status === 'error').length;
+      return { total: children.length, success, failed, records };
+    }
+
     async function loadTvboxConfig(source) {
       const payload = await fetchJSON(source.url);
-      if (!payload || !Array.isArray(payload.sites)) throw new Error('TVBox 配置中未找到 sites 数组');
-      const sites = mergeTvboxSites(source, payload);
-      source.lastStatus = 'ok';
-      source.lastError = '';
-      source.lastLoadedAt = Date.now();
-      return { items: sites, hasMore: false };
+      if (!payload || typeof payload !== 'object') throw new Error('TVBox 配置返回内容无法解析');
+
+      if (Array.isArray(payload.sites)) {
+        const sites = mergeTvboxSites(source, payload);
+        source.lastStatus = 'ok';
+        source.lastError = '';
+        source.lastLoadedAt = Date.now();
+        return { items: sites, hasMore: false };
+      }
+
+      if (Array.isArray(payload.urls)) {
+        const result = await resolveTvboxIndex(source, payload, { depth: 0, visited: new Set([source.url]) });
+        if (!result.success) {
+          throw new Error('TVBox 索引中的子配置均无法读取；请检查 HTTPS、CORS、证书、HTTP 混合内容或地址是否失效');
+        }
+        source.lastStatus = result.failed ? 'partial' : 'ok';
+        source.lastError = result.failed
+          ? `已解析 ${result.success}/${result.total} 个子配置，${result.failed} 个失败。常见原因：HTTP 混合内容、CORS、证书异常或地址失效。`
+          : '';
+        source.lastLoadedAt = Date.now();
+        return { items: state.tvboxSites.filter(site => site.configId === source.id), hasMore: false };
+      }
+
+      if (Array.isArray(payload.lives) || payload.parses) {
+        throw new Error('该配置主要是直播或解析规则，没有可直接适配的 sites');
+      }
+      throw new Error('TVBox 配置中未找到 sites 或 urls 数组');
     }
 
     function tvboxApiUrl(site, params = {}) {
@@ -1185,13 +1334,30 @@
         ${configs.length ? configs.map(config => {
           const configSites = state.tvboxSites.filter(site => site.configId === config.id);
           const okCount = configSites.filter(site => site.supported).length;
+          const indexes = state.tvboxIndexes.filter(index => index.configId === config.id);
+          const indexOk = indexes.filter(index => ['ok', 'partial'].includes(index.status)).length;
+          const indexFail = indexes.filter(index => index.status === 'error').length;
+          const indexDetails = indexes.length ? `
+            <details class="tvbox-index-details">
+              <summary>子配置状态：${indexOk}/${indexes.length} 个可用${indexFail ? `，${indexFail} 个失败` : ''}</summary>
+              <div class="tvbox-index-list">
+                ${indexes.map(index => `
+                  <div class="tvbox-index-item ${index.status === 'error' ? 'is-error' : ''}">
+                    <div>${esc(index.name)}</div>
+                    <small>${esc(index.status === 'error' ? index.error || '读取失败' : index.status === 'partial' ? `部分成功，已解析 ${index.count} 个站点` : index.status === 'skipped' ? '重复地址，已跳过' : `已解析 ${index.count} 个站点`)}</small>
+                  </div>
+                `).join('')}
+              </div>
+            </details>
+          ` : '';
           return `
             <div class="tvbox-config-card">
               <div class="tvbox-config-head">
                 <div style="min-width:0">
                   <div class="tvbox-config-name">${esc(config.name)}</div>
                   <div class="tvbox-config-meta">${esc(config.url)}</div>
-                  <div class="tvbox-config-meta">已解析 ${configSites.length} 个站点，其中 ${okCount} 个可尝试网页适配</div>
+                  <div class="tvbox-config-meta">已解析 ${configSites.length} 个站点，其中 ${okCount} 个可尝试网页适配${indexes.length ? `；索引子配置 ${indexOk}/${indexes.length} 可用` : ''}</div>
+                  ${indexDetails}
                 </div>
                 <button class="btn btn-secondary btn-sm" data-action="refreshTvboxConfig" data-id="${esc(config.id)}">刷新</button>
               </div>
@@ -1209,6 +1375,7 @@
           ${allSites.length ? allSites.map(site => `
             <article class="tvbox-site-card ${site.enabled === false ? 'is-disabled' : ''}">
               <div class="tvbox-site-title">${esc(site.name)}</div>
+              ${site.childName ? `<div class="tvbox-site-child" title="${esc(site.sourceUrl || '')}">来自：${esc(site.childName)}</div>` : ''}
               <div class="tvbox-site-url" title="${esc(site.api)}">${esc(site.api)}</div>
               <div class="tvbox-badges">
                 <span class="tvbox-badge ${site.supported ? 'ok' : 'bad'}">${site.supported ? '可尝试' : '不支持'}</span>
@@ -1297,6 +1464,7 @@
         return `接口返回 HTTP ${status}，请检查地址、参数和服务状态`;
       }
       if (message === '接口返回的不是 JSON') return '返回内容不是 JSON：可能是登录页、错误页、鉴权页或接口地址错误';
+      if (message.includes('TVBox 索引')) return 'TVBox 索引中的子配置均无法读取；请检查 HTTP 混合内容、CORS、证书、代理或地址是否失效';
       if (message.includes('TVBox 配置')) return '返回的是 TVBox 站点/直播配置，不是可直接展示的影片列表；需要从 sites 中提取标准接口，或由系统支持 TVBox 适配';
       if (message.includes('未找到列表数组')) return '已收到 JSON，但未找到影片列表，请检查“列表路径”字段';
       if (message.includes('没有可识别的影片')) return '接口返回成功，但没有可播放条目，请检查影片字段、分集格式或过滤规则';
@@ -1336,6 +1504,8 @@
         );
       } else if (error.includes('不是 JSON')) {
         lines.push('接口返回内容不是 JSON，请检查地址是否为登录页、鉴权页、错误页或 HTML 页面。');
+      } else if (error.includes('子配置') || error.includes('部分')) {
+        lines.push('这是 TVBox 配置索引。请在“TVBox 站点管理”中展开“子配置状态”，查看具体失败地址；HTTP 地址在 HTTPS 页面中可能被浏览器拦截，CORS 不允许时也无法读取。');
       } else if (error.includes('列表路径')) {
         lines.push('请检查“列表路径”字段，例如 data.list；可在浏览器中查看实际 JSON 层级。');
       } else if (error.includes('没有可识别的影片')) {
@@ -1352,6 +1522,61 @@
       return lines.join('\n');
     }
 
+    function stripJsonComments(input) {
+      const text = String(input || '').replace(/^\uFEFF/, '');
+      let output = '';
+      let inString = false;
+      let quote = '';
+      let escaped = false;
+      let lineComment = false;
+      let blockComment = false;
+
+      for (let i = 0; i < text.length; i += 1) {
+        const char = text[i];
+        const next = text[i + 1];
+
+        if (lineComment) {
+          if (char === '\n') {
+            lineComment = false;
+            output += char;
+          }
+          continue;
+        }
+        if (blockComment) {
+          if (char === '*' && next === '/') {
+            blockComment = false;
+            i += 1;
+          }
+          continue;
+        }
+        if (inString) {
+          output += char;
+          if (escaped) escaped = false;
+          else if (char === '\\') escaped = true;
+          else if (char === quote) inString = false;
+          continue;
+        }
+        if (char === '"' || char === "'") {
+          inString = true;
+          quote = char;
+          output += char;
+          continue;
+        }
+        if (char === '/' && next === '/') {
+          lineComment = true;
+          i += 1;
+          continue;
+        }
+        if (char === '/' && next === '*') {
+          blockComment = true;
+          i += 1;
+          continue;
+        }
+        output += char;
+      }
+      return output;
+    }
+
     function fetchJSON(url, timeout = 12000) {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeout);
@@ -1359,7 +1584,7 @@
         .then(async response => {
           if (!response.ok) throw new Error(`HTTP ${response.status}`);
           const text = await response.text();
-          try { return JSON.parse(text); }
+          try { return JSON.parse(stripJsonComments(text)); }
           catch { throw new Error('接口返回的不是 JSON'); }
         })
         .finally(() => clearTimeout(timer));
@@ -1371,7 +1596,7 @@
       }
       const url = buildSourceUrl(source, page);
       const payload = await fetchJSON(url);
-      if (source.type !== 'tvbox-config' && payload && Array.isArray(payload.sites)) {
+      if (source.type !== 'tvbox-config' && payload && (Array.isArray(payload.sites) || Array.isArray(payload.urls))) {
         source.type = 'tvbox-config';
         Store.write(STORAGE_KEYS.sources, state.sources);
         return loadTvboxConfig(source);
@@ -1430,7 +1655,10 @@
       state.loadingSources = false;
       if (showToast) {
         const failed = state.sources.filter(s => s.lastStatus === 'error').length;
-        toast(failed ? `已加载完成，${failed} 个数据源失败` : '数据源刷新完成', failed ? 'error' : 'success');
+        const partial = state.sources.filter(s => s.lastStatus === 'partial').length;
+        if (failed) toast(`已加载完成，${failed} 个数据源失败`, 'error');
+        else if (partial) toast(`已加载完成，${partial} 个 TVBox 配置存在部分子源失败`, 'error');
+        else toast('数据源刷新完成', 'success');
       }
       renderHome();
       renderSourceSheet();
@@ -2104,7 +2332,13 @@
     function renderSourceList() {
       const list = state.sources.filter(s => state.sourceGroup === '全部' || (s.group || '默认') === state.sourceGroup);
       $('#sourceList').innerHTML = list.length ? list.map(source => {
-        const statusText = source.lastStatus === 'ok' ? '已连接' : source.lastStatus === 'error' ? source.lastError || '连接失败' : '未测试';
+        const statusText = source.lastStatus === 'ok'
+          ? '已连接'
+          : source.lastStatus === 'partial'
+            ? source.lastError || '部分子配置可用'
+            : source.lastStatus === 'error'
+              ? source.lastError || '连接失败'
+              : '未测试';
         const initial = esc((source.name || '源').slice(0, 1));
         return `
         <div class="source-swipe" data-source-id="${esc(source.id)}">
@@ -2117,7 +2351,7 @@
               <div class="source-icon">${initial}</div>
               <div class="source-main">
                 <div class="source-name">${esc(source.name)} ${source.type === 'tvbox-config' ? '<span class="meta-pill" style="font-size:10px">TVBox</span>' : ''} ${source.enabled === false ? '<span class="meta-pill" style="font-size:10px">已停用</span>' : ''}</div>
-                <div class="source-meta${source.lastStatus === 'error' ? ' source-error-text' : ''}" title="${esc(source.lastError || '')}"${source.lastStatus === 'error' ? ` data-action="diagnoseSource" data-id="${esc(source.id)}" role="button" tabindex="0"` : ''}><span class="status-dot status-${source.lastStatus === 'ok' ? 'ok' : source.lastStatus === 'error' ? 'error' : 'unknown'}"></span>${esc(statusText)}${source.lastStatus === 'error' ? ' <span class="diagnose-link">查看诊断</span>' : ''}</div>
+                <div class="source-meta${source.lastStatus === 'error' || source.lastStatus === 'partial' ? ' source-error-text' : ''}" title="${esc(source.lastError || '')}"${source.lastStatus === 'error' || source.lastStatus === 'partial' ? ` data-action="diagnoseSource" data-id="${esc(source.id)}" role="button" tabindex="0"` : ''}><span class="status-dot status-${source.lastStatus === 'ok' ? 'ok' : source.lastStatus === 'partial' ? 'partial' : source.lastStatus === 'error' ? 'error' : 'unknown'}"></span>${esc(statusText)}${source.lastStatus === 'error' || source.lastStatus === 'partial' ? ' <span class="diagnose-link">查看诊断</span>' : ''}</div>
                 <div class="source-meta" style="margin-top:3px">${esc(source.url)}</div>
                 <div class="source-quick-actions">
                   <button class="source-text-btn" type="button" data-action="editSource" data-id="${esc(source.id)}">编辑</button>
@@ -2126,7 +2360,7 @@
               </div>
               <div class="source-actions">
                 ${source.type === 'tvbox-config' ? `<button class="mini-btn" type="button" aria-label="管理 TVBox 站点" data-action="openTvboxConfig" data-id="${esc(source.id)}">🧩</button>` : ''}
-                ${source.lastStatus === 'error' ? `<button class="mini-btn" type="button" aria-label="查看诊断" data-action="diagnoseSource" data-id="${esc(source.id)}">!</button>` : ''}
+                ${source.lastStatus === 'error' || source.lastStatus === 'partial' ? `<button class="mini-btn" type="button" aria-label="查看诊断" data-action="diagnoseSource" data-id="${esc(source.id)}">!</button>` : ''}
                 <button class="mini-btn" type="button" aria-label="复制地址" data-action="copySource" data-id="${esc(source.id)}">⧉</button>
                 ${source.local ? '<button class="mini-btn" type="button" aria-label="本地文件" disabled>📄</button>' : `<button class="mini-btn" type="button" aria-label="测试" data-action="testSource" data-id="${esc(source.id)}">↻</button>`}
                 <button class="mini-btn" type="button" aria-label="启用或停用" data-action="toggleSourceEnabled" data-id="${esc(source.id)}">${source.enabled === false ? '○' : '●'}</button>
@@ -2270,6 +2504,7 @@
             if (Array.isArray(data.sources)) state.sources = sanitizeSources(mergeSources(state.sources, data.sources));
             if (data.tvbox && Array.isArray(data.tvbox.sites)) {
               state.tvboxSites = data.tvbox.sites;
+              state.tvboxIndexes = Array.isArray(data.tvbox.indexes) ? data.tvbox.indexes : [];
               state.tvboxActiveSiteId = data.tvbox.activeSiteId || '';
               persistTvbox();
             }
@@ -2446,7 +2681,7 @@
           history: state.history,
           progress: state.progress,
           sources: state.sources,
-          tvbox: { sites: state.tvboxSites, activeSiteId: state.tvboxActiveSiteId },
+          tvbox: { sites: state.tvboxSites, indexes: state.tvboxIndexes, activeSiteId: state.tvboxActiveSiteId },
           live: state.live,
           settings: state.settings,
           searchHistory: state.searchHistory,
@@ -2873,6 +3108,7 @@
               const removedSites = state.tvboxSites.filter(site => site.configId === id);
               const removedSiteIds = new Set(removedSites.map(site => site.id));
               state.tvboxSites = state.tvboxSites.filter(site => site.configId !== id);
+              state.tvboxIndexes = state.tvboxIndexes.filter(index => index.configId !== id);
               if (removedSiteIds.has(state.tvboxActiveSiteId)) state.tvboxActiveSiteId = '';
               state.movies = state.movies.filter(movie => !removedSiteIds.has(movie.sourceId) && movie.tvboxConfigId !== id);
               if (isLocal) {
