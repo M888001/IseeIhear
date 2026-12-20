@@ -1,0 +1,50 @@
+{
+  "generatedAt": "2026-12-20T03:54:15.621Z",
+  "results": [
+    {
+      "name": "电视剧首击显示正确分类",
+      "pass": true,
+      "detail": "titles=电视剧2,电视剧4,电视剧6"
+    },
+    {
+      "name": "电影分类不显示电视剧残留",
+      "pass": true,
+      "detail": "titles=电影2,电影4,电影6"
+    },
+    {
+      "name": "切回电视剧优先使用缓存",
+      "pass": true,
+      "detail": "first=1, after=1"
+    },
+    {
+      "name": "纪录片混类结果被隐藏且有空状态",
+      "pass": true,
+      "detail": "cards=0, text=纪录片\n0 条\n已连接站点返回的内容与「纪录片」不一致，已隐藏混类结果；可点击重试或进入站点手动选择分类\n重试\n◌\n暂无分类内容\n\n已连接站点返回的内容与「纪录片」不一致，已隐藏混类结果；可点击重试或进入站点手动选择分类\n\n重新检测分类\n刷新 JSON 数据源\n去 TVBox 选择站点"
+    },
+    {
+      "name": "年份筛选只显示 2024 项",
+      "pass": true,
+      "detail": "count=10"
+    },
+    {
+      "name": "类型筛选可与年份叠加",
+      "pass": true,
+      "detail": "count=10"
+    },
+    {
+      "name": "清除筛选恢复全量",
+      "pass": true,
+      "detail": "count=23"
+    },
+    {
+      "name": "模糊搜索按相关度排序",
+      "pass": true,
+      "detail": "titles=复仇者联盟,复仇之者联盟"
+    },
+    {
+      "name": "首页可跨类别搜索分类词",
+      "pass": true,
+      "detail": "“电影” 的结果\n23 条\n进入「电影」分类聚合\nTVBox 聚合：1 个站点成功，已返回 1 条。\n重新搜索\n8.5\nMock 分类源\n电影2\n电影 · 2025\n8.5\nMock 分类源\n电影4\n电影 · 2025\n8.5\nMock 分类源\n电影6\n电影 · 2025\n8.5\nMock 分类源\n电影8\n电影 · 2025\n8.5\nMock 分类源\n电影1\n电影 · 2024\n8.5\nMock 分类源\n电影3\n电影 · 2024\n8."
+    }
+  ]
+}

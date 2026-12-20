@@ -1,0 +1,65 @@
+{
+  "generatedAt": "2026-12-20T11:35:00+08:00",
+  "method": "Cloud-side Python urllib GET with Origin header; this is not a browser CORS test.",
+  "results": [
+    {
+      "source": "星光4K",
+      "url": "https://xkykmovie.com/api/maccms?ac=videolist&t=1&pg=1",
+      "httpStatus": 200,
+      "cors": "*",
+      "contentType": "application/json; charset=utf-8",
+      "count": 20,
+      "firstTitle": "她们的狂想曲"
+    },
+    {
+      "source": "星光4K",
+      "url": "https://xkykmovie.com/api/maccms?ac=videolist&t=2&pg=1",
+      "httpStatus": 200,
+      "cors": "*",
+      "contentType": "application/json; charset=utf-8",
+      "count": 20,
+      "firstTitle": "弗里斯科之王"
+    },
+    {
+      "source": "淘片资源",
+      "url": "https://taopianapi.com/cjapi/mc/vod/json.html?ac=videolist&t=15400960&pg=1",
+      "httpStatus": 200,
+      "cors": "https://example.com",
+      "contentType": "application/json;charset=utf-8",
+      "count": 30,
+      "firstTitle": "双城记 2026",
+      "categoryFields": [{"type_id": 15400960, "type_name": "电影/战争片"}]
+    },
+    {
+      "source": "淘片资源",
+      "url": "https://taopianapi.com/cjapi/mc/vod/json.html?ac=videolist&t=16318464&pg=1",
+      "httpStatus": 200,
+      "cors": "https://example.com",
+      "contentType": "application/json;charset=utf-8",
+      "count": 30,
+      "firstTitle": "双城记 2026",
+      "categoryFields": [{"type_id": 16318464, "type_name": "电视剧/台湾剧"}]
+    },
+    {
+      "source": "淘片资源",
+      "url": "https://taopianapi.com/cjapi/mc/vod/json.html?ac=videolist&t=16449536&pg=1",
+      "httpStatus": 200,
+      "cors": "https://example.com",
+      "contentType": "application/json;charset=utf-8",
+      "count": 30,
+      "firstTitle": "双城记 2026",
+      "categoryFields": [{"type_id": 16449536, "type_name": "综艺/海外综艺"}]
+    },
+    {
+      "source": "淘片资源",
+      "url": "https://taopianapi.com/cjapi/mc/vod/json.html?ac=videolist&t=16515072&pg=1",
+      "httpStatus": 200,
+      "cors": "https://example.com",
+      "contentType": "application/json;charset=utf-8",
+      "count": 30,
+      "firstTitle": "双城记 2026",
+      "categoryFields": [{"type_id": 16515072, "type_name": "动漫/海外动漫"}]
+    }
+  ],
+  "note": "Cloud HTTP reachability and payload checks do not replace real-browser CORS, video decoding, Service Worker, storage or iOS Safari validation."
+}

@@ -365,12 +365,18 @@
     .tvbox-filter-group select{height:38px;border-radius:11px;border:1px solid var(--line);background:var(--surface-2);color:var(--text);padding:0 10px;outline:0}
     .tvbox-aggregate-status{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin:10px 0 14px;padding:11px 13px;border:1px solid var(--line);border-radius:14px;background:var(--surface-2);font-size:13px;color:var(--muted)}
     .tvbox-aggregate-status .mini-btn{height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--line-strong);background:var(--surface);color:var(--text);font-size:12px;font-weight:700}
+    .filter-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin:10px 0 14px;padding:10px;border:1px solid var(--line);border-radius:14px;background:var(--surface-2)}
+    .filter-select{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--muted);min-width:104px;flex:1 1 104px}
+    .filter-select select{height:36px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--text);padding:0 9px;outline:0;max-width:100%}
+    .filter-bar .mini-btn{height:36px;padding:0 12px;border-radius:10px;border:1px solid var(--line-strong);background:var(--surface);color:var(--text);font-size:12px;font-weight:700;white-space:nowrap}
     .spinner{width:15px;height:15px;border:2px solid rgba(110,168,254,.25);border-top-color:#6ea8fe;border-radius:50%;display:inline-block;animation:spin .8s linear infinite}
     @keyframes spin{to{transform:rotate(360deg)}}
     @media (max-width:640px){
       .tvbox-browse-head{gap:7px}
       .tvbox-browse-actions .btn{padding:0 9px}
       .tvbox-filter-groups{grid-template-columns:1fr}
+      .filter-select{flex:1 1 calc(50% - 8px);min-width:calc(50% - 8px)}
+      .filter-bar .mini-btn{flex:1 1 100%}
     }
   </style>
 </head>
@@ -543,7 +549,7 @@
     'use strict';
 
     const APP_VERSION = 2;
-    const BUILD_ID = '20261220-0006';
+    const BUILD_ID = '20261220-0010';
     const STORAGE_KEYS = {
       meta: 'legal_video_meta_v2',
       favorites: 'legal_video_favorites_v2',
@@ -801,16 +807,24 @@
         ? { total: 0, done: 0, playable: 0, list_ok: 0, list_only: 0, empty: 0, error: 0, unsupported: 0, ...tvboxCache.healthSummary }
         : { total: 0, done: 0, playable: 0, list_ok: 0, list_only: 0, empty: 0, error: 0, unsupported: 0 },
       tvboxFilterValues: tvboxCache.filterValues && typeof tvboxCache.filterValues === 'object' ? tvboxCache.filterValues : {},
+      tvboxLocalFilters: {},
+      homeCategoryFilters: {},
       tvboxSearchToken: 0,
       tvboxSearchRunning: false,
       tvboxSearchResults: [],
       tvboxSearchStatus: {},
       tvboxDetailToken: 0,
+      tvboxBrowseToken: 0,
+      tvboxBrowseController: null,
       tvboxAggregateIds: [],
       tvboxAggregateStatus: null,
       tvboxCategoryResults: {},
       tvboxCategoryPagers: {},
       tvboxCategoryTokens: {},
+      tvboxBrowseCache: tvboxCache.browseCache && typeof tvboxCache.browseCache === 'object' && !Array.isArray(tvboxCache.browseCache) ? tvboxCache.browseCache : {},
+      tvboxStaleCache: false,
+      tvboxCategoryValidation: null,
+      tvboxLastUpdatedAt: 0,
       tvboxError: '',
       live: sanitizeLive(Store.read(STORAGE_KEYS.live, [])),
       favorites: sanitizeIdRecords(Store.read(STORAGE_KEYS.favorites, [])),
@@ -898,64 +912,98 @@
       return String(path).split('.').reduce((acc, key) => (acc == null ? undefined : acc[key]), obj);
     }
 
-    function parseEpisodeList(input, fallbackSubtitle = '') {
+    function parseEpisodeList(input, fallbackSubtitle = '', baseUrl = location.href) {
       if (input == null) return [];
       const episodes = [];
+      const subtitle = safeUrl(fallbackSubtitle, baseUrl);
+      const pushEpisode = (raw, index) => {
+        let name = '';
+        let url = '';
+        let sub = fallbackSubtitle;
+        if (typeof raw === 'string') {
+          const parts = raw.split('$');
+          name = parts[0] || '';
+          url = parts.slice(1).join('$') || raw;
+        } else if (raw && typeof raw === 'object') {
+          name = raw.name || raw.title || raw.episode || raw.episodeName || '';
+          url = raw.url || raw.videoUrl || raw.playUrl || raw.link || raw.play_url || '';
+          sub = raw.subtitle || raw.subtitleUrl || raw.sub || fallbackSubtitle;
+        }
+        const normalized = safeUrl(url, baseUrl);
+        if (normalized) episodes.push({
+          name: name || `第${index + 1}集`,
+          url: normalized,
+          subtitle: safeUrl(sub, baseUrl)
+        });
+      };
       if (Array.isArray(input)) {
-        input.forEach((item, index) => {
-          if (typeof item === 'string') {
-            const [name, url] = item.split('$');
-            const normalized = safeUrl(url);
-            if (normalized) episodes.push({ name: name || `第${index + 1}集`, url: normalized, subtitle: safeUrl(fallbackSubtitle) });
-          } else if (item && typeof item === 'object') {
-            const url = safeUrl(item.url || item.videoUrl || item.playUrl || item.link);
-            if (url) episodes.push({
-              name: item.name || item.title || item.episode || `第${index + 1}集`,
-              url,
-              subtitle: safeUrl(item.subtitle || item.subtitleUrl || item.sub || fallbackSubtitle)
-            });
-          }
-        });
+        input.forEach(pushEpisode);
       } else if (typeof input === 'string') {
-        input.split('#').forEach((part, index) => {
-          const [name, url] = part.split('$');
-          const normalized = safeUrl(url);
-          if (normalized) episodes.push({ name: name || `第${index + 1}集`, url: normalized, subtitle: safeUrl(fallbackSubtitle) });
-        });
+        input.split('#').forEach(pushEpisode);
       }
       return episodes;
     }
 
-    function parseLines(raw, cfg, fallbackUrl) {
+    function parseJsonMaybe(value) {
+      if (typeof value !== 'string') return value;
+      const text = value.trim();
+      if (!text || !(text.startsWith('[') || text.startsWith('{'))) return value;
+      try { return JSON.parse(text); } catch { return value; }
+    }
+
+    function parseLines(raw, cfg, fallbackUrl, baseUrl = location.href) {
       const lines = [];
-      const vodPlayUrl = getDeep(raw, cfg.episodesField === 'episodes' ? 'vod_play_url' : cfg.episodesField) || raw.vod_play_url;
-      const vodPlayFrom = getDeep(raw, cfg.linesField === 'lines' ? 'vod_play_from' : cfg.linesField) || raw.vod_play_from;
+      const subtitle = getDeep(raw, cfg.subtitleField) || raw.vod_subtitle;
+      const vodPlayUrl = parseJsonMaybe(getDeep(raw, cfg.episodesField === 'episodes' ? 'vod_play_url' : cfg.episodesField) || raw.vod_play_url || raw.play_url);
+      const vodPlayFrom = parseJsonMaybe(getDeep(raw, cfg.linesField === 'lines' ? 'vod_play_from' : cfg.linesField) || raw.vod_play_from || raw.play_from);
+      const lineNames = Array.isArray(vodPlayFrom)
+        ? vodPlayFrom.map((name, index) => String(name || `线路${index + 1}`).trim())
+        : typeof vodPlayFrom === 'string' ? vodPlayFrom.split('$$$').map(name => String(name || '').trim()) : [];
+
       if (typeof vodPlayUrl === 'string' && vodPlayUrl.includes('$$$')) {
-        const names = typeof vodPlayFrom === 'string' ? vodPlayFrom.split('$$$') : [];
         vodPlayUrl.split('$$$').forEach((group, index) => {
-          const episodes = parseEpisodeList(group, getDeep(raw, cfg.subtitleField));
+          const episodes = parseEpisodeList(group, subtitle, baseUrl);
           if (episodes.length) lines.push({
-            name: String(names[index] || `线路${index + 1}`).trim() || `线路${index + 1}`,
+            name: lineNames[index] || `线路${index + 1}`,
             episodes
           });
         });
         if (lines.length) return lines;
       }
-      const lineRaw = getDeep(raw, cfg.linesField) || raw.lines || raw.playLines || raw.playLines;
+
+      if (Array.isArray(vodPlayUrl) && vodPlayUrl.length) {
+        vodPlayUrl.forEach((group, index) => {
+          const episodes = parseEpisodeList(group, subtitle, baseUrl);
+          if (episodes.length) lines.push({ name: lineNames[index] || `线路${index + 1}`, episodes });
+        });
+        if (lines.length) return lines;
+      }
+
+      if (vodPlayUrl && typeof vodPlayUrl === 'object' && !Array.isArray(vodPlayUrl)) {
+        Object.entries(vodPlayUrl).forEach(([name, group], index) => {
+          const episodes = parseEpisodeList(group, subtitle, baseUrl);
+          if (episodes.length) lines.push({ name: name || lineNames[index] || `线路${index + 1}`, episodes });
+        });
+        if (lines.length) return lines;
+      }
+
+      const lineRaw = parseJsonMaybe(getDeep(raw, cfg.linesField) || raw.lines || raw.playLines || raw.play_lines);
       if (Array.isArray(lineRaw) && lineRaw.length) {
         lineRaw.forEach((line, index) => {
-          const episodeSource = line.episodes || line.list || line.vod_play_url || line.playUrl || line.url;
-          const lineSubtitle = safeUrl(line.subtitle) || safeUrl(getDeep(raw, cfg.subtitleField));
-          const episodes = parseEpisodeList(episodeSource, lineSubtitle);
-          if (episodes.length) lines.push({ name: line.name || line.title || `线路${index + 1}`, episodes });
+          const episodeSource = line?.episodes || line?.list || line?.vod_play_url || line?.playUrl || line?.url;
+          const lineSubtitle = line?.subtitle || line?.subtitleUrl || subtitle;
+          const episodes = parseEpisodeList(episodeSource, lineSubtitle, baseUrl);
+          if (episodes.length) lines.push({ name: line?.name || line?.title || lineNames[index] || `线路${index + 1}`, episodes });
         });
       }
-      const episodes = parseEpisodeList(
-        getDeep(raw, cfg.episodesField) || raw.episodes || raw.vod_play_url || raw.playUrl || fallbackUrl,
-        getDeep(raw, cfg.subtitleField)
-      );
-      if (episodes.length && !lines.length) lines.push({ name: '默认线路', episodes });
-      if (!lines.length && fallbackUrl) lines.push({ name: '默认线路', episodes: [{ name: '播放', url: fallbackUrl, subtitle: safeUrl(getDeep(raw, cfg.subtitleField)) }] });
+
+      const episodeSource = getDeep(raw, cfg.episodesField) || raw.episodes || raw.vod_play_url || raw.playUrl || fallbackUrl;
+      const episodes = parseEpisodeList(episodeSource, subtitle, baseUrl);
+      if (episodes.length && !lines.length) lines.push({ name: lineNames[0] || '默认线路', episodes });
+      if (!lines.length && fallbackUrl) {
+        const fallback = safeUrl(fallbackUrl, baseUrl);
+        if (fallback) lines.push({ name: '默认线路', episodes: [{ name: '播放', url: fallback, subtitle: safeUrl(subtitle, baseUrl) }] });
+      }
       return lines;
     }
 
@@ -969,9 +1017,9 @@
         }
         return '';
       };
-      const videoUrl = safeUrl(pick(cfg.videoField, 'vod_play_url', 'playUrl', 'url', 'videoUrl'));
-      const subtitle = safeUrl(pick(cfg.subtitleField, 'vod_subtitle', 'subtitle'));
-      const lines = parseLines(raw, cfg, videoUrl);
+      const videoUrl = safeUrl(pick(cfg.videoField, 'vod_play_url', 'playUrl', 'url', 'videoUrl'), cfg.api || cfg.baseUrl || location.href);
+      const subtitle = safeUrl(pick(cfg.subtitleField, 'vod_subtitle', 'subtitle'), cfg.api || cfg.baseUrl || location.href);
+      const lines = parseLines(raw, cfg, videoUrl, cfg.api || cfg.baseUrl || location.href);
       const finalUrl = lines[0]?.episodes[0]?.url || videoUrl;
       if (!finalUrl) return null;
       const idValue = pick(cfg.idField || 'id', 'id', 'vod_id', 'movie_id') || `${cfg.id}_${index}_${finalUrl}`;
@@ -986,6 +1034,12 @@
         type: String(pick(cfg.typeField, 'vod_type', 'type', 'category', 'class', 'vod_class') || '影视'),
         year: Number.isFinite(year) && year > 0 ? year : '',
         rating: rating === '' ? '' : String(rating),
+        area: String(pick(cfg.areaField, 'vod_area', 'area', 'region', 'vod_region', 'country') || '').slice(0, 40),
+        language: String(pick(cfg.languageField, 'vod_lang', 'lang', 'language', 'vod_language') || '').slice(0, 40),
+        genreTags: extractTvboxGenreTags({
+          vod_class: pick(cfg.genreField, 'vod_class', 'vod_genre', 'genre', 'vod_type'),
+          vod_type: pick(cfg.typeField, 'vod_type', 'type', 'category', 'class', 'vod_class')
+        }),
         desc: String(pick(cfg.descField, 'vod_content', 'vod_blurb', 'desc', 'synopsis', 'overview', 'intro') || '暂无简介').slice(0, 3000),
         actors: String(pick(cfg.actorsField, 'vod_actor', 'actors', 'actor', 'artist', 'performer') || '').slice(0, 300),
         director: String(pick(cfg.directorField, 'vod_director', 'director', 'directorName') || '').slice(0, 200),
@@ -1070,7 +1124,8 @@
         localFiles: state.tvboxLocalFiles,
         activeSiteId: state.tvboxActiveSiteId,
         healthSummary: state.tvboxHealthProgress,
-        filterValues: state.tvboxFilterValues
+        filterValues: state.tvboxFilterValues,
+        browseCache: compactTvboxBrowseCache(state.tvboxBrowseCache)
       });
     }
 
@@ -1314,10 +1369,42 @@
       return url.href;
     }
 
+    function splitTvboxTags(text) {
+      return String(text || '').split(/[,，、|/\\;；\s]+/).map(item => item.trim()).filter(Boolean);
+    }
+
+    function extractTvboxGenreTags(raw = {}, typeName = '') {
+      const candidates = [raw.vod_class, raw.vod_type, raw.vod_genre, raw.genre, raw.type, typeName]
+        .flatMap(splitTvboxTags);
+      const blocked = new Set(['电影', '电视剧', '综艺', '动漫', '动画', '纪录片', '短剧', '推荐', '首页', '全部', '影视', '高清', '正片', '完结', '连载', '国语', '粤语', '英语', '日语', '韩语', '中字']);
+      return [...new Set(candidates.filter(tag => {
+        if (tag.length < 2 || tag.length > 12 || blocked.has(tag)) return false;
+        if (/^\d{4}$/.test(tag)) return false;
+        return true;
+      }))].slice(0, 12);
+    }
+
+    function inferTvboxArea(raw = {}, genreTags = []) {
+      const explicit = String(raw.vod_area || raw.area || raw.vod_region || raw.region || raw.vod_country || '').trim();
+      if (explicit) return explicit.slice(0, 40);
+      const regionPattern = /^(中国|大陆|内地|国产|香港|中国香港|台湾|中国台湾|澳门|美国|日本|韩国|英国|法国|德国|意大利|西班牙|印度|泰国|越南|俄罗斯|加拿大|澳大利亚|新西兰|巴西|阿根廷|丹麦|瑞典|挪威|爱尔兰|荷兰|比利时)/;
+      const hit = genreTags.find(tag => regionPattern.test(tag));
+      return hit ? hit.replace(/^中国/, '') : '';
+    }
+
     function normalizeTvboxCard(raw, site, index) {
       if (!raw || typeof raw !== 'object') return null;
       const vodId = String(raw.vod_id ?? raw.id ?? `${site.id}-${index}`);
       const title = String(raw.vod_name || raw.name || raw.title || '未命名影片').slice(0, 120);
+      const typeName = String(raw.type_name || raw.vod_type || raw.vod_class || raw.type || raw.category || '影视');
+      const genreTags = extractTvboxGenreTags(raw, typeName);
+      const area = inferTvboxArea(raw, genreTags);
+      const listLines = parseLines(raw, {}, '', site.api);
+      const desc = String(raw.vod_content || raw.vod_blurb || raw.desc || raw.synopsis || raw.overview || '暂无简介').slice(0, 3000);
+      const actors = String(raw.vod_actor || raw.actors || '').slice(0, 300);
+      const director = String(raw.vod_director || raw.director || '').slice(0, 200);
+      const hasPlayableLine = listLines.some(line => Array.isArray(line.episodes) && line.episodes.some(episode => episode.url));
+      const hasCompleteMetadata = desc !== '暂无简介' && Boolean(actors || director || Number(raw.vod_year || raw.year));
       return {
         id: `${site.id}:${vodId}`,
         sourceId: site.id,
@@ -1327,16 +1414,25 @@
         tvboxConfigName: site.configName,
         tvboxVodId: vodId,
         title,
-        cover: safeUrl(raw.vod_pic || raw.vod_pic_slide || raw.cover || raw.pic || raw.image || raw.thumbnail),
-        type: String(raw.vod_type || raw.type || raw.category || '影视'),
+        cover: safeUrl(raw.vod_pic || raw.vod_pic_slide || raw.cover || raw.pic || raw.image || raw.thumbnail, site.api),
+        type: typeName,
+        typeId: String(raw.type_id ?? raw.typeId ?? raw.tid ?? ''),
+        typeName,
+        vodClass: String(raw.vod_class || ''),
+        genreTags,
+        area,
+        language: String(raw.vod_lang || raw.lang || raw.vod_language || raw.language || '').slice(0, 40),
         year: Number(raw.vod_year || raw.year) || '',
         rating: raw.vod_score || raw.score || raw.rating || '',
-        desc: String(raw.vod_content || raw.vod_blurb || raw.desc || raw.synopsis || raw.overview || '暂无简介').slice(0, 3000),
-        actors: String(raw.vod_actor || raw.actors || '').slice(0, 300),
-        director: String(raw.vod_director || raw.director || '').slice(0, 200),
+        desc,
+        actors,
+        director,
         remarks: String(raw.vod_remarks || raw.remarks || '').slice(0, 80),
-        videoUrl: '',
-        lines: []
+        videoUrl: listLines[0]?.episodes[0]?.url || '',
+        lines: listLines,
+        tvboxListLineReady: hasPlayableLine,
+        tvboxDetailEnriched: hasPlayableLine && hasCompleteMetadata,
+        detailSource: hasPlayableLine && hasCompleteMetadata ? 'list' : ''
       };
     }
 
@@ -1389,23 +1485,108 @@
       return { pageCount: 0, hasMore: rawList.length >= 20 };
     }
 
-    function tvboxFilterParams(site, category, values = {}) {
+    function tvboxFilterParams(site, category, values = {}, categoryParam = 't') {
       const params = {};
       const selected = values && typeof values === 'object' ? values : {};
       Object.entries(selected).forEach(([key, value]) => {
         if (key && value !== '' && value !== null && value !== undefined) params[key] = String(value);
       });
       if (Object.keys(params).length) params.f = JSON.stringify(params);
-      if (category) params.t = category;
+      if (category) params[categoryParam || 't'] = category;
       return params;
     }
 
+    function tvboxCategoryParamCandidates(site) {
+      const explicit = String(site?.categoryParam || site?.categoryField || '').trim();
+      const candidates = [explicit, 't', 'tid', 'type_id', 'type', 'class', 'cid', 'cate', 'category'].filter(Boolean);
+      return Array.from(new Set(candidates));
+    }
+
+    const TVBOX_BROWSE_CACHE_TTL = 10 * 60 * 1000;
+    const TVBOX_BROWSE_CACHE_STALE_TTL = 24 * 60 * 60 * 1000;
+    const TVBOX_BROWSE_CACHE_MAX_KEYS = 24;
+    const TVBOX_BROWSE_CACHE_MAX_ITEMS = 60;
+
+    function stableTvboxFilterSignature(values) {
+      if (!values || typeof values !== 'object') return '';
+      return Object.keys(values)
+        .sort()
+        .map(key => `${encodeURIComponent(key)}=${encodeURIComponent(String(values[key] ?? ''))}`)
+        .join('&');
+    }
+
+    function tvboxBrowseCacheKey(site, category, keyword, filterValues, categoryParam = '') {
+      return [
+        site?.id || '',
+        site?.categoryParam || categoryParam || '',
+        category || '',
+        keyword || '',
+        stableTvboxFilterSignature(filterValues)
+      ].join('|');
+    }
+
+    function pruneTvboxBrowseCache() {
+      const cache = state.tvboxBrowseCache || {};
+      const keys = Object.keys(cache);
+      const now = Date.now();
+      keys.forEach(key => {
+        const age = now - Number(cache[key]?.updatedAt || 0);
+        if (age > TVBOX_BROWSE_CACHE_STALE_TTL) delete cache[key];
+      });
+      const remaining = Object.keys(cache);
+      if (remaining.length <= TVBOX_BROWSE_CACHE_MAX_KEYS) return;
+      remaining.sort((a, b) => Number(cache[a]?.updatedAt || 0) - Number(cache[b]?.updatedAt || 0));
+      for (const key of remaining.slice(0, remaining.length - TVBOX_BROWSE_CACHE_MAX_KEYS)) delete cache[key];
+    }
+
+    function compactTvboxCacheItem(item) {
+      if (!item || typeof item !== 'object') return item;
+      const { desc, actors, director, content, ...rest } = item;
+      return {
+        ...rest,
+        // 列表缓存只保留播放与卡片展示所需字段；长简介、演员等可在详情页按需补全。
+        desc: '',
+        actors: '',
+        director: '',
+        tvboxDetailEnriched: false,
+        detailSource: 'list_cache_compact',
+        lines: Array.isArray(rest.lines)
+          ? rest.lines.map(line => ({
+              name: line?.name || '线路',
+              episodes: Array.isArray(line?.episodes) ? line.episodes.slice(0, 100) : []
+            })).filter(line => line.episodes.length)
+          : [],
+        cachedAt: Date.now()
+      };
+    }
+
+    function compactTvboxBrowseCache(cache) {
+      const source = cache && typeof cache === 'object' ? cache : {};
+      const entries = Object.entries(source)
+        .filter(([, value]) => value?.items?.length && Date.now() - Number(value.updatedAt || 0) < TVBOX_BROWSE_CACHE_STALE_TTL)
+        .sort((a, b) => Number(b[1]?.updatedAt || 0) - Number(a[1]?.updatedAt || 0))
+        .slice(0, TVBOX_BROWSE_CACHE_MAX_KEYS);
+      const result = {};
+      entries.forEach(([key, value]) => {
+        const truncated = value.items.length > TVBOX_BROWSE_CACHE_MAX_ITEMS;
+        result[key] = {
+          ...value,
+          items: value.items.slice(0, TVBOX_BROWSE_CACHE_MAX_ITEMS).map(compactTvboxCacheItem),
+          truncated,
+          // 截断后只保留首页，避免用户继续翻页时从已丢失的中间页开始。
+          page: truncated ? 1 : Number(value.page) || 1,
+          hasMore: truncated ? true : Boolean(value.hasMore)
+        };
+      });
+      return result;
+    }
+
     const TVBOX_CATEGORY_RULES = {
-      电影: [/电影/, /影片/, /院线/, /片$/, /(动作|喜剧|爱情|科幻|恐怖|剧情|战争|悬疑|犯罪|奇幻|古装|冒险|灾难|历史|传记)片/],
+      纪录片: [/纪录片/, /纪录(?!片)/, /纪实/, /科教/, /人文/, /探索/, /自然地理/],
+      电影: [/电影/, /影片/, /院线/, /(^|[^录])片$/, /(动作|喜剧|爱情|科幻|恐怖|剧情|战争|悬疑|犯罪|奇幻|古装|冒险|灾难|历史|传记)片/],
       电视剧: [/电视剧/, /连续剧/, /剧集/, /国产剧/, /美剧/, /韩剧/, /日剧/, /港剧/, /台剧/, /泰剧/, /(古装|都市|悬疑|战争|科幻|喜剧|爱情|剧情|武侠|奇幻|刑侦|家庭|年代)剧/],
       综艺: [/综艺/, /真人秀/, /脱口秀/, /娱乐/, /晚会/, /竞技/],
       动漫: [/动漫/, /动画(?!电影)/, /番剧/, /国漫/, /日漫/, /欧美漫/, /动态漫/, /漫画/],
-      纪录片: [/纪录片/, /纪录/, /科教/],
       短剧: [/短剧/, /微短剧/, /竖屏剧/]
     };
 
@@ -1435,24 +1616,144 @@
         if (globalCategory === '电视剧' && /剧$/.test(name)) score += 8;
         if (score > bestScore) {
           bestScore = score;
-          best = { id, name, score };
+          best = { id, name, score, globalCategory: classified || globalCategory };
         }
       });
       return bestScore >= 40 ? best : null;
     }
 
-    function tvboxCategoryCandidateSites(globalCategory) {
+    function tvboxResultFingerprint(rawList = []) {
+      const ids = [];
+      const titles = [];
+      rawList.slice(0, 30).forEach(raw => {
+        const id = String(raw?.vod_id ?? raw?.id ?? '').trim();
+        const title = normalizeSearchText(raw?.vod_name || raw?.name || raw?.title || '');
+        if (id) ids.push(id);
+        if (title) titles.push(title);
+      });
+      return { ids, titles };
+    }
+
+    function tvboxHomeOverlap(rawList, homeFingerprint) {
+      if (!homeFingerprint || !Array.isArray(rawList) || rawList.length < 5) return 0;
+      const homeIds = new Set(homeFingerprint.ids || []);
+      const homeTitles = new Set((homeFingerprint.titles || []).map(normalizeSearchText));
+      const ids = [];
+      const titles = [];
+      rawList.slice(0, 30).forEach(raw => {
+        const id = String(raw?.vod_id ?? raw?.id ?? '').trim();
+        const title = normalizeSearchText(raw?.vod_name || raw?.name || raw?.title || '');
+        if (id) ids.push(id);
+        if (title) titles.push(title);
+      });
+      const idHits = ids.filter(id => homeIds.has(id)).length;
+      const titleHits = titles.filter(title => homeTitles.has(title)).length;
+      return Math.max(ids.length ? idHits / ids.length : 0, titles.length ? titleHits / titles.length : 0);
+    }
+
+    function validateTvboxCategoryResult(rawList, category, categoryName = '', globalCategory = '', options = {}) {
+      const total = Array.isArray(rawList) ? rawList.length : 0;
+      const homeOverlap = tvboxHomeOverlap(rawList, options.homeFingerprint);
+      if (!total || !category) {
+        return {
+          status: total ? 'unknown' : 'empty',
+          trust: 'unknown',
+          matched: 0,
+          total,
+          ratio: 0,
+          typeCoverage: 0,
+          homeOverlap,
+          requestedId: String(category || ''),
+          requestedName: String(categoryName || ''),
+          globalCategory
+        };
+      }
+      let idMatches = 0;
+      let nameMatches = 0;
+      let typeKnown = 0;
+      const requestedName = String(categoryName || '');
+      rawList.forEach(raw => {
+        const itemId = String(raw?.type_id ?? raw?.typeId ?? raw?.tid ?? raw?.cate_id ?? raw?.cid ?? raw?.class_id ?? '');
+        const itemName = String(raw?.type_name || raw?.vod_type || raw?.type || raw?.category || '');
+        if (itemId || itemName) typeKnown += 1;
+        if (itemId && String(itemId) === String(category)) idMatches += 1;
+        if (itemName && requestedName && (
+          itemName === requestedName ||
+          itemName.includes(requestedName) ||
+          requestedName.includes(itemName) ||
+          classifyTvboxCategoryName(itemName) === globalCategory
+        )) nameMatches += 1;
+      });
+      const matched = Math.max(idMatches, nameMatches);
+      const ratio = matched / total;
+      const typeCoverage = typeKnown / total;
+      let status = 'unknown';
+      let trust = 'inferred';
+      if (typeCoverage >= 0.3) {
+        if (ratio >= 0.5) {
+          status = 'ok';
+          trust = 'verified';
+        } else if (ratio >= 0.2) {
+          status = 'weak';
+          trust = 'inferred';
+        } else {
+          status = 'mismatch';
+          trust = 'suspect';
+        }
+      } else if (homeOverlap >= 0.65) {
+        status = 'suspect';
+        trust = 'suspect';
+      }
+      return {
+        status,
+        trust,
+        matched,
+        total,
+        ratio,
+        typeCoverage,
+        homeOverlap,
+        requestedId: String(category),
+        requestedName,
+        globalCategory
+      };
+    }
+
+    function tvboxCategoryCandidateSites(globalCategory, options = {}) {
+      const limit = Number(options.limit) > 0 ? Number(options.limit) : 8;
       const rank = { playable: 0, list_ok: 1, list_only: 2, empty: 3, unknown: 4, error: 5, unsupported: 6 };
+      const hasLoadedCategories = site => Array.isArray(site.categories) && site.categories.length;
       const candidates = state.tvboxSites
         .filter(site => site.enabled !== false && site.supported)
+        .map(site => {
+          const match = hasLoadedCategories(site) ? findTvboxCategoryId(site, globalCategory) : null;
+          const diagnostics = site.categoryDiagnostics || {};
+          const validation = Object.values(diagnostics).find(item => item?.globalCategory === globalCategory)
+            || (site.categoryValidation?.globalCategory === globalCategory ? site.categoryValidation : null);
+          const mismatchPenalty = validation?.status === 'mismatch' ? 80 : validation?.status === 'weak' ? 35 : 0;
+          return {
+            site,
+            match,
+            healthRank: rank[site.healthStatus] ?? 8,
+            latency: site.healthLatencyMs || 99999,
+            movieCount: site.movieCount || 0,
+            mismatchPenalty
+          };
+        })
+        .filter(row => {
+          // 分类已加载且没有匹配项时，不浪费首页聚合请求；未加载分类时先保留，由聚合流程补全。
+          if (hasLoadedCategories(row.site) && !row.match) return false;
+          return ['playable', 'list_ok', 'list_only', 'empty', 'unknown'].includes(row.site.healthStatus);
+        })
         .sort((a, b) => {
-          const ra = rank[a.healthStatus] ?? 8;
-          const rb = rank[b.healthStatus] ?? 8;
-          if (ra !== rb) return ra - rb;
-          return (a.healthLatencyMs || 99999) - (b.healthLatencyMs || 99999) || (b.movieCount || 0) - (a.movieCount || 0);
+          const as = a.match?.score || 0;
+          const bs = b.match?.score || 0;
+          if (as !== bs) return bs - as;
+          if (a.healthRank !== b.healthRank) return a.healthRank - b.healthRank;
+          if (a.mismatchPenalty !== b.mismatchPenalty) return a.mismatchPenalty - b.mismatchPenalty;
+          if (a.latency !== b.latency) return a.latency - b.latency;
+          return b.movieCount - a.movieCount;
         });
-      const healthy = candidates.filter(site => ['playable', 'list_ok', 'list_only', 'empty', 'unknown'].includes(site.healthStatus));
-      return (healthy.length ? healthy : candidates).slice(0, 5);
+      return candidates.slice(0, limit).map(row => row.site);
     }
 
     function normalizeTvboxTitleKey(item) {
@@ -1478,80 +1779,106 @@
       return Array.from(map.values());
     }
 
-    async function requestTvboxList(site, { page = 1, category = '', keyword = '', filterValues = {} } = {}) {
-      const baseParams = {
+    async function attemptTvboxListAc(site, { page = 1, category = '', keyword = '', filterValues = {}, categoryParam = 't', ac = 'videolist', signal = null } = {}) {
+      const params = {
         pg: page,
-        ...tvboxFilterParams(site, category, filterValues)
-      };
-      const primaryAc = keyword ? 'detail' : 'videolist';
-      const primaryParams = {
-        ...baseParams,
-        ac: primaryAc,
+        ...tvboxFilterParams(site, category, filterValues, categoryParam),
+        ac,
         ...(keyword ? { wd: keyword } : {})
       };
-      let primaryError = null;
-      try {
-        const result = await fetchTvboxData(tvboxApiUrl(site, primaryParams));
-        const rawList = tvboxListPayload(result.payload);
-        if (!rawList.length) {
-          const fallbackAc = keyword ? 'videolist' : 'detail';
-          const fallbackParams = {
-            ...baseParams,
-            ac: fallbackAc,
-            ...(keyword ? { wd: keyword } : {})
-          };
-          const fallback = await fetchTvboxData(tvboxApiUrl(site, fallbackParams));
-          const fallbackList = tvboxListPayload(fallback.payload);
-          if (fallbackList.length) {
-            const pageInfo = tvboxPageInfo(fallback.payload, fallbackList, page);
-            return { payload: fallback.payload, rawList: fallbackList, ...pageInfo, format: fallback.format, requestUrl: fallback.url, elapsedMs: fallback.elapsedMs };
-          }
-        }
-        const pageInfo = tvboxPageInfo(result.payload, rawList, page);
-        return {
-          payload: result.payload,
-          rawList,
-          ...pageInfo,
-          format: result.format,
-          requestUrl: result.url,
-          elapsedMs: result.elapsedMs
-        };
-      } catch (error) {
-        primaryError = error;
-        if (keyword) {
-          const fallback = await fetchTvboxData(tvboxApiUrl(site, { ...baseParams, ac: 'videolist', wd: keyword }));
-          const fallbackList = tvboxListPayload(fallback.payload);
-          const pageInfo = tvboxPageInfo(fallback.payload, fallbackList, page);
-          return {
-            payload: fallback.payload,
-            rawList: fallbackList,
-            ...pageInfo,
-            format: fallback.format,
-            requestUrl: fallback.url,
-            elapsedMs: fallback.elapsedMs,
-            primaryError
-          };
-        }
+      const result = await fetchTvboxData(tvboxApiUrl(site, params), 12000, signal);
+      const rawList = tvboxListPayload(result.payload);
+      const pageInfo = tvboxPageInfo(result.payload, rawList, page);
+      return {
+        payload: result.payload,
+        rawList,
+        ...pageInfo,
+        format: result.format,
+        requestUrl: result.url,
+        elapsedMs: result.elapsedMs,
+        categoryParam,
+        ac
+      };
+    }
+
+    function tvboxListFailure(error) {
+      return ['cors', 'network', 'timeout', 'abort', 'unknown'].includes(error?.name || '') ||
+        !error?.httpStatus || ![400, 404, 422].includes(Number(error.httpStatus));
+    }
+
+    async function requestTvboxList(site, { page = 1, category = '', keyword = '', filterValues = {}, categoryName = '', globalCategory = '', signal = null, homeFingerprint = null } = {}) {
+      const primaryAc = keyword ? 'detail' : 'videolist';
+      const fallbackAc = keyword ? 'videolist' : 'detail';
+      const paramCandidates = category && !keyword
+        ? tvboxCategoryParamCandidates(site).slice(0, 5)
+        : ['t'];
+      const validationRank = { ok: 5, weak: 4, unknown: 3, empty: 2, suspect: 1, mismatch: 1, error: 0 };
+      let best = null;
+      let bestScore = -Infinity;
+      let lastError = null;
+      let attempts = [];
+      const fingerprint = homeFingerprint || site.homeFingerprint || null;
+
+      for (const categoryParam of paramCandidates) {
+        let candidate = null;
         try {
-          const fallback = await fetchTvboxData(tvboxApiUrl(site, { ...baseParams, ac: 'detail' }));
-          const fallbackList = tvboxListPayload(fallback.payload);
-          if (fallbackList.length) {
-            const pageInfo = tvboxPageInfo(fallback.payload, fallbackList, page);
-            return {
-              payload: fallback.payload,
-              rawList: fallbackList,
-              ...pageInfo,
-              format: fallback.format,
-              requestUrl: fallback.url,
-              elapsedMs: fallback.elapsedMs,
-              primaryError
-            };
+          candidate = await attemptTvboxListAc(site, { page, category, keyword, filterValues, categoryParam, ac: primaryAc, signal });
+          if (!candidate.rawList.length) {
+            const fallback = await attemptTvboxListAc(site, { page, category, keyword, filterValues, categoryParam, ac: fallbackAc, signal });
+            if (fallback.rawList.length) candidate = fallback;
           }
-        } catch (fallbackError) {
-          error.primaryError = fallbackError;
+        } catch (error) {
+          lastError = error;
+          attempts.push({ categoryParam, ac: primaryAc, error: error.message || 'request failed' });
+          if (tvboxListFailure(error)) break;
+          continue;
         }
-        throw error;
+
+        const validation = validateTvboxCategoryResult(candidate.rawList, category, categoryName, globalCategory, { homeFingerprint: fingerprint });
+        candidate.categoryValidation = validation;
+        candidate.categoryParam = categoryParam;
+        const candidateScore = (validationRank[validation.status] ?? 0) * 100
+          + Math.min(candidate.rawList.length, 60)
+          - validation.homeOverlap * 100
+          - validation.ratio * 10;
+        attempts.push({
+          categoryParam,
+          ac: candidate.ac,
+          count: candidate.rawList.length,
+          validation: validation.status,
+          trust: validation.trust,
+          homeOverlap: Number(validation.homeOverlap.toFixed(2)),
+          requestUrl: candidate.requestUrl
+        });
+
+        if (candidateScore > bestScore) {
+          bestScore = candidateScore;
+          best = candidate;
+        }
+        if (validation.status === 'ok') break;
       }
+
+      if (best) {
+        best.categoryParamAttempts = attempts;
+        return best;
+      }
+      if (lastError) {
+        lastError.categoryParamAttempts = attempts;
+        throw lastError;
+      }
+      const empty = {
+        payload: {},
+        rawList: [],
+        pageCount: 1,
+        hasMore: false,
+        format: 'empty',
+        requestUrl: '',
+        elapsedMs: 0,
+        categoryParam: paramCandidates[0],
+        categoryValidation: validateTvboxCategoryResult([], category, categoryName, globalCategory, { homeFingerprint: fingerprint }),
+        categoryParamAttempts: attempts
+      };
+      return empty;
     }
 
     function normalizeTvboxDetail(raw, site) {
@@ -1568,8 +1895,8 @@
       };
     }
 
-    async function fetchTvboxList(site, { page = 1, category = '', keyword = '', filterValues = {} } = {}) {
-      const result = await requestTvboxList(site, { page, category, keyword, filterValues });
+    async function fetchTvboxList(site, { page = 1, category = '', keyword = '', filterValues = {}, categoryName = '', globalCategory = '', signal = null, homeFingerprint = null } = {}) {
+      const result = await requestTvboxList(site, { page, category, keyword, filterValues, categoryName, globalCategory, signal, homeFingerprint });
       const items = result.rawList.map((raw, index) => normalizeTvboxCard(raw, site, index)).filter(Boolean);
       return {
         items,
@@ -1577,29 +1904,86 @@
         hasMore: result.hasMore,
         format: result.format,
         requestUrl: result.requestUrl,
-        elapsedMs: result.elapsedMs
+        elapsedMs: result.elapsedMs,
+        categoryParam: result.categoryParam,
+        categoryValidation: result.categoryValidation,
+        categoryParamAttempts: result.categoryParamAttempts
       };
     }
 
-    async function loadTvboxBrowse(append = false) {
+    async function loadTvboxBrowse(append = false, options = {}) {
       const site = activeTvboxSite();
       if (!site) {
         state.tvboxError = '请先选择一个支持的 TVBox 站点';
         renderTvbox();
         return;
       }
-      if (state.tvboxLoading) return;
+      if (append && state.tvboxLoading) return;
+      const filterValues = state.tvboxFilterValues[site.id]?.[state.tvboxCategory] || {};
+      const categoryMatch = state.tvboxCategory ? findTvboxCategoryId(site, state.tvboxCategory) : null;
+      const categoryName = categoryMatch?.name || state.tvboxCategory || '';
+      const globalCategory = categoryMatch?.globalCategory || classifyTvboxCategoryName(categoryName);
+      const cacheKey = tvboxBrowseCacheKey(site, state.tvboxCategory, state.tvboxKeyword, filterValues, site.categoryParam);
+      const cached = state.tvboxBrowseCache[cacheKey];
+      const cacheAge = cached ? Date.now() - Number(cached.updatedAt || 0) : Infinity;
+      const fresh = cacheAge < TVBOX_BROWSE_CACHE_TTL;
+      const stale = cacheAge >= TVBOX_BROWSE_CACHE_TTL && cacheAge < TVBOX_BROWSE_CACHE_STALE_TTL;
+      const hasCachedContent = cached && (cached.items?.length || cached.empty === true);
+
+      if (!append && !options.force && hasCachedContent && fresh) {
+        state.tvboxItems = cached.items || [];
+        state.tvboxPage = cached.page || 1;
+        state.tvboxPageCount = cached.pageCount || 1;
+        state.tvboxHasMore = Boolean(cached.hasMore);
+        state.tvboxError = '';
+        state.tvboxStaleCache = false;
+        state.tvboxCategoryValidation = cached.categoryValidation || null;
+        state.tvboxLastUpdatedAt = cached.updatedAt || 0;
+        renderTvbox();
+        return;
+      }
+
+      if (!append && !options.force && stale && cached.items?.length) {
+        state.tvboxItems = cached.items;
+        state.tvboxPage = cached.page || 1;
+        state.tvboxPageCount = cached.pageCount || 1;
+        state.tvboxHasMore = Boolean(cached.hasMore);
+        state.tvboxError = '';
+        state.tvboxStaleCache = true;
+        state.tvboxCategoryValidation = cached.categoryValidation || null;
+        state.tvboxLastUpdatedAt = cached.updatedAt || 0;
+        renderTvbox();
+      }
+
+      if (!append && state.tvboxLoading) state.tvboxBrowseController?.abort();
+      const browseToken = ++state.tvboxBrowseToken;
+      const browseController = new AbortController();
+      state.tvboxBrowseController = browseController;
       state.tvboxLoading = true;
       state.tvboxError = '';
       const nextPage = append ? state.tvboxPage + 1 : 1;
       try {
-        const filterValues = state.tvboxFilterValues[site.id]?.[state.tvboxCategory] || {};
         const result = await fetchTvboxList(site, {
           page: nextPage,
           category: state.tvboxCategory,
           keyword: state.tvboxKeyword,
-          filterValues
+          filterValues,
+          categoryName,
+          globalCategory,
+          signal: browseController.signal,
+          homeFingerprint: site.homeFingerprint
         });
+        if (browseToken !== state.tvboxBrowseToken) return;
+        if (result.categoryParam && !site.categoryParam) site.categoryParam = result.categoryParam;
+        if (result.categoryValidation) result.categoryValidation.requestedParam = result.categoryParam || site.categoryParam || 't';
+        const effectiveCacheKey = tvboxBrowseCacheKey(site, state.tvboxCategory, state.tvboxKeyword, filterValues, result.categoryParam || site.categoryParam);
+        if (effectiveCacheKey !== cacheKey) {
+          if (state.tvboxBrowseCache[cacheKey]) {
+            state.tvboxBrowseCache[effectiveCacheKey] = state.tvboxBrowseCache[cacheKey];
+            delete state.tvboxBrowseCache[cacheKey];
+          }
+        }
+        state.tvboxCategoryValidation = result.categoryValidation || null;
         if (!append) {
           state.tvboxItems = result.items;
           state.tvboxPage = 1;
@@ -1608,25 +1992,69 @@
           // 缺 pagecount 时的保守推断可能多请求一次；空页直接停止，避免无限翻页。
           state.tvboxHasMore = false;
         } else {
-          state.tvboxItems = [...state.tvboxItems, ...result.items];
+          const existingMap = new Map(state.tvboxItems.map(item => [item.id, item]));
+          result.items.forEach(item => {
+            if (!existingMap.has(item.id)) existingMap.set(item.id, item);
+          });
+          state.tvboxItems = Array.from(existingMap.values());
           state.tvboxPage = nextPage;
           state.tvboxHasMore = result.hasMore;
         }
         state.tvboxPageCount = result.pageCount;
+        state.tvboxStaleCache = false;
+        state.tvboxLastUpdatedAt = Date.now();
+        state.tvboxBrowseCache[effectiveCacheKey] = {
+          items: state.tvboxItems,
+          empty: !state.tvboxItems.length,
+          page: state.tvboxPage,
+          pageCount: state.tvboxPageCount,
+          hasMore: state.tvboxHasMore,
+          updatedAt: Date.now(),
+          requestUrl: result.requestUrl || '',
+          category: state.tvboxCategory,
+          categoryName,
+          globalCategory,
+          categoryParam: result.categoryParam || site.categoryParam || '',
+          categoryValidation: result.categoryValidation || null,
+          filterSignature: stableTvboxFilterSignature(filterValues)
+        };
+        pruneTvboxBrowseCache();
         upsertMovies(result.items);
+        if (!state.tvboxCategory && !state.tvboxKeyword && result.items.length) {
+          site.homeFingerprint = {
+            ids: result.items.slice(0, 30).map(item => String(item.tvboxVodId || item.id || '')),
+            titles: result.items.slice(0, 30).map(item => normalizeSearchText(item.title))
+          };
+        }
         site.status = 'ok';
         site.lastError = '';
         site.lastLoadedAt = Date.now();
         site.movieCount = result.items.length;
         site.healthLatencyMs = result.elapsedMs || site.healthLatencyMs;
         site.healthListUrl = result.requestUrl || site.healthListUrl;
+        site.categoryDiagnostics = site.categoryDiagnostics || {};
+        if (state.tvboxCategory) {
+          site.categoryDiagnostics[state.tvboxCategory] = {
+            ...(result.categoryValidation || {}),
+            param: result.categoryParam || site.categoryParam || '',
+            requestUrl: result.requestUrl || '',
+            updatedAt: Date.now()
+          };
+        }
         if (!['playable', 'list_only'].includes(site.healthStatus)) site.healthStatus = result.items.length ? 'list_ok' : 'empty';
         if (result.items.length) site.sampleTitle = result.items[0]?.title || '';
         if (!site.categories.length && !state.tvboxKeyword) await loadTvboxCategories(site);
+        if (browseToken !== state.tvboxBrowseToken) return;
         Store.write(STORAGE_KEYS.sources, state.sources);
         persistTvbox();
       } catch (error) {
-        state.tvboxError = describeSourceError(error, site.api);
+        if (browseToken !== state.tvboxBrowseToken) return;
+        const errorText = describeSourceError(error, site.api);
+        if (stale && cached.items?.length) {
+          state.tvboxError = `${errorText}；当前显示的是上次缓存，可手动刷新。`;
+        } else {
+          state.tvboxError = errorText;
+        }
         site.status = 'error';
         site.lastError = state.tvboxError;
         site.healthStatus = 'error';
@@ -1638,8 +2066,10 @@
         site.healthCheckedAt = Date.now();
         persistTvbox();
       } finally {
-        state.tvboxLoading = false;
-        renderTvbox();
+        if (browseToken === state.tvboxBrowseToken) {
+          state.tvboxLoading = false;
+          renderTvbox();
+        }
       }
     }
 
@@ -1658,10 +2088,102 @@
       state.tvboxHasMore = false;
       state.tvboxItems = [];
       state.tvboxError = '';
+      state.tvboxStaleCache = false;
+      state.tvboxCategoryValidation = null;
+      state.tvboxLastUpdatedAt = 0;
       if (!state.tvboxFilterValues[site.id]) state.tvboxFilterValues[site.id] = {};
       persistTvbox();
       navigate('#/tvbox');
       await loadTvboxBrowse(false);
+    }
+
+    const tvboxDetailCache = new Map();
+    const tvboxDetailInflight = new Map();
+    const TVBOX_DETAIL_CACHE_TTL = 10 * 60 * 1000;
+
+    function tvboxDetailCacheKey(site, card) {
+      return `${site.id}:${card?.tvboxVodId || card?.id}`;
+    }
+
+    function getTvboxDetailCache(key) {
+      const entry = tvboxDetailCache.get(key);
+      if (!entry) return null;
+      if (Date.now() - Number(entry.updatedAt || 0) > TVBOX_DETAIL_CACHE_TTL) {
+        tvboxDetailCache.delete(key);
+        return null;
+      }
+      return entry;
+    }
+
+    async function fetchTvboxDetail(site, card) {
+      const key = tvboxDetailCacheKey(site, card);
+      const cached = getTvboxDetailCache(key);
+      if (cached?.movie) return { movie: cached.movie, url: cached.url, elapsedMs: cached.elapsedMs, fromCache: true };
+      if (tvboxDetailInflight.has(key)) return tvboxDetailInflight.get(key);
+      const promise = (async () => {
+        const detailUrl = tvboxApiUrl(site, { ac: 'detail', ids: card.tvboxVodId || card.id });
+        const result = await fetchTvboxData(detailUrl);
+        const raw = tvboxListPayload(result.payload)[0] || result.payload.data?.list?.[0] || null;
+        if (!raw) {
+          const error = new Error('详情接口返回空列表');
+          error.httpStatus = 200;
+          error.requestUrl = result.url;
+          throw error;
+        }
+        const merged = normalizeTvboxDetail(raw, site);
+        merged.tvboxDetailEnriched = true;
+        merged.detailSource = 'detail';
+        merged.tvboxDetailFetchedAt = Date.now();
+        tvboxDetailCache.set(key, { movie: merged, url: result.url, elapsedMs: result.elapsedMs, updatedAt: Date.now() });
+        return { movie: merged, url: result.url, elapsedMs: result.elapsedMs, fromCache: false };
+      })();
+      tvboxDetailInflight.set(key, promise);
+      try {
+        return await promise;
+      } finally {
+        tvboxDetailInflight.delete(key);
+      }
+    }
+
+    function applyTvboxDetailResult(site, merged, result) {
+      upsertMovies([merged]);
+      state.current = merged;
+      site.detailStatus = merged.lines.length ? 'ok' : 'no_play_line';
+      site.playLineCount = merged.lines.length;
+      site.episodeCount = merged.lines.reduce((sum, line) => sum + (Array.isArray(line.episodes) ? line.episodes.length : 0), 0);
+      site.healthDetailUrl = result?.url || '';
+      if (merged.lines.length) {
+        site.healthStatus = 'playable';
+        site.healthError = '';
+        site.healthErrorKind = '';
+      } else if (site.healthStatus !== 'error') {
+        site.healthStatus = 'list_only';
+        site.healthError = '详情已返回，但未解析到可播放集数';
+      }
+      site.healthCheckedAt = Date.now();
+      persistTvbox();
+      renderDetail();
+    }
+
+    async function enrichTvboxDetail(site, card, { background = false } = {}) {
+      const detailToken = ++state.tvboxDetailToken;
+      try {
+        const result = await fetchTvboxDetail(site, card);
+        if (detailToken !== state.tvboxDetailToken) return;
+        applyTvboxDetailResult(site, result.movie, result);
+      } catch (error) {
+        if (detailToken !== state.tvboxDetailToken) return;
+        site.detailStatus = 'error';
+        site.healthError = error.message || '详情加载失败';
+        site.healthErrorKind = error.name === 'AbortError' ? 'timeout' : (error.httpStatus ? `http_${error.httpStatus}` : 'network');
+        site.healthHttpStatus = error.httpStatus || 0;
+        site.healthResponseSample = error.responseText || '';
+        site.healthDetailUrl = error.requestUrl || tvboxApiUrl(site, { ac: 'detail', ids: card.tvboxVodId || card.id });
+        site.healthCheckedAt = Date.now();
+        if (site.healthStatus !== 'error') site.healthStatus = 'list_only';
+        persistTvbox();
+        if (!background) toast('详情加载失败，已保留列表信息；可在站点诊断中查看原因', 'error');
+      }
     }
 
     async function openTvboxDetail(id) {
@@ -1675,51 +2197,23 @@
       navigate('#/detail/' + encodeURIComponent(id));
       state.current = card;
       renderDetail();
-      const detailToken = ++state.tvboxDetailToken;
-      const detailUrl = tvboxApiUrl(site, { ac: 'detail', ids: card.tvboxVodId || card.id });
-      try {
-        const result = await fetchTvboxData(detailUrl);
-        if (detailToken !== state.tvboxDetailToken) return;
-        const raw = tvboxListPayload(result.payload)[0] || result.payload.data?.list?.[0] || null;
-        if (raw) {
-          const merged = normalizeTvboxDetail(raw, site);
-          upsertMovies([merged]);
-          state.current = merged;
-          site.detailStatus = merged.lines.length ? 'ok' : 'no_play_line';
-          site.playLineCount = merged.lines.length;
-          site.episodeCount = merged.lines.reduce((sum, line) => sum + (Array.isArray(line.episodes) ? line.episodes.length : 0), 0);
-          site.healthDetailUrl = result.url;
-          site.healthResponseSample = String(raw.vod_play_url || raw.vod_content || '').slice(0, 500);
-          if (merged.lines.length) {
-            site.healthStatus = 'playable';
-            site.healthError = '';
-            site.healthErrorKind = '';
-          } else if (site.healthStatus !== 'error') {
-            site.healthStatus = 'list_only';
-            site.healthError = '详情已返回，但未解析到可播放集数';
-          }
-          site.healthCheckedAt = Date.now();
-          persistTvbox();
-          renderDetail();
-        } else {
-          site.detailStatus = 'empty';
-          site.healthError = '详情接口返回空列表';
-          site.healthErrorKind = 'empty_detail';
-          persistTvbox();
-        }
-      } catch (error) {
-        if (detailToken !== state.tvboxDetailToken) return;
-        site.detailStatus = 'error';
-        site.healthError = error.message || '详情加载失败';
-        site.healthErrorKind = error.name === 'AbortError' ? 'timeout' : (error.httpStatus ? `http_${error.httpStatus}` : 'network');
-        site.healthHttpStatus = error.httpStatus || 0;
-        site.healthResponseSample = error.responseText || '';
-        site.healthDetailUrl = error.requestUrl || detailUrl;
-        site.healthCheckedAt = Date.now();
-        if (site.healthStatus !== 'error') site.healthStatus = 'list_only';
-        persistTvbox();
-        toast('详情加载失败，已保留列表信息；可在站点诊断中查看原因', 'error');
+
+      const key = tvboxDetailCacheKey(site, card);
+      const cached = getTvboxDetailCache(key);
+      if (cached?.movie) {
+        applyTvboxDetailResult(site, cached.movie, cached);
+        return;
       }
+
+      // 列表已带完整线路和基础元数据时，先直接播放；详情只在信息缺失时后台补全。
+      if (card.tvboxListLineReady && card.tvboxDetailEnriched) {
+        return;
+      }
+      if (card.tvboxListLineReady) {
+        enrichTvboxDetail(site, card, { background: true });
+        return;
+      }
+      await enrichTvboxDetail(site, card, { background: false });
     }
 
     const TVBOX_HEALTH_LABELS = {
@@ -2101,7 +2595,11 @@
           success: 0,
           failed: 0,
           matched: 0,
+          warnings: 0,
+          rejected: 0,
+          paramFallbacks: 0,
           hasMore: false,
+          needsRecheck: false,
           updatedAt: 0
         };
       }
@@ -2111,21 +2609,67 @@
     function refreshTvboxCategoryView(category) {
       const page = parseHash().page;
       if (page === 'home' && state.category === category) renderHome();
+      else if (page === 'short' && category === '短剧') renderShort();
     }
 
     function ensureTvboxCategory(category) {
       if (!category || category === '主页' || state.settings.tvboxAutoCategory === false) return;
       const status = tvboxCategoryState(category);
       if (status.loading) return;
-      if (status.updatedAt && Date.now() - status.updatedAt < 10 * 60 * 1000) return;
+      if (status.status === 'error' && status.updatedAt && Date.now() - status.updatedAt < 15000) return;
+      if (status.status === 'empty' && status.updatedAt && Date.now() - status.updatedAt < 30000) return;
+      const fresh = status.updatedAt && Date.now() - status.updatedAt < 10 * 60 * 1000
+        && status.status !== 'error'
+        && !status.needsRecheck;
+      if (fresh) return;
       aggregateTvboxCategory(category, { append: false });
+    }
+
+    async function runConcurrentPool(items, limit, worker) {
+      const queue = [...items];
+      const workers = Array.from({ length: Math.min(limit, queue.length || 1) }, async () => {
+        while (queue.length) {
+          const item = queue.shift();
+          await worker(item);
+        }
+      });
+      await Promise.all(workers);
+    }
+
+    function rawTvboxItemMatchesCategory(raw, categoryId, categoryName, globalCategory) {
+      const itemId = String(raw?.type_id ?? raw?.typeId ?? raw?.tid ?? raw?.cate_id ?? raw?.cid ?? raw?.class_id ?? '');
+      const itemName = String(raw?.type_name || raw?.vod_type || raw?.type || raw?.category || '');
+      if (itemId && String(itemId) === String(categoryId)) return true;
+      if (!itemName || !categoryName) return false;
+      return itemName === categoryName
+        || itemName.includes(categoryName)
+        || categoryName.includes(itemName)
+        || classifyTvboxCategoryName(itemName) === globalCategory;
+    }
+
+    function filterTvboxRawForCategory(rawList, result, rawCategory, globalCategory) {
+      const validation = result.categoryValidation || {};
+      if (validation.status === 'ok') return rawList;
+      if (validation.status === 'weak') {
+        return rawList.filter(raw => rawTvboxItemMatchesCategory(raw, rawCategory.id, rawCategory.name, globalCategory));
+      }
+      if (validation.status === 'unknown' && validation.trust !== 'suspect') return rawList;
+      if (validation.status === 'suspect' || validation.status === 'mismatch') {
+        return rawList.filter(raw => rawTvboxItemMatchesCategory(raw, rawCategory.id, rawCategory.name, globalCategory));
+      }
+      return [];
     }
 
     async function aggregateTvboxCategory(category, { append = false, force = false } = {}) {
       if (!category || category === '主页') return;
       const status = tvboxCategoryState(category);
       if (status.loading) return;
-      if (!append && !force && status.updatedAt && Date.now() - status.updatedAt < 10 * 60 * 1000) return;
+      const hasValidCache = status.updatedAt
+        && Date.now() - status.updatedAt < 10 * 60 * 1000
+        && status.status !== 'error'
+        && status.status !== 'empty'
+        && !status.needsRecheck;
+      if (!append && !force && hasValidCache) return;
       const token = (state.tvboxCategoryTokens[category] || 0) + 1;
       state.tvboxCategoryTokens[category] = token;
       status.loading = true;
@@ -2136,22 +2680,38 @@
         status.success = 0;
         status.failed = 0;
         status.matched = 0;
+        status.warnings = 0;
+        status.rejected = 0;
+        status.paramFallbacks = 0;
         status.hasMore = false;
+        if (force) status.recheckCount = 0;
         state.tvboxCategoryPagers[category] = {};
       }
       refreshTvboxCategoryView(category);
       try {
-        const candidates = tvboxCategoryCandidateSites(category);
-        if (!candidates.length) {
-          status.status = 'empty';
-          status.message = '没有可网页适配的 TVBox 站点；请先导入配置或运行批量预检。';
-          return;
-        }
-
+        let candidates = tvboxCategoryCandidateSites(category);
         if (!append) {
-          await Promise.all(candidates.map(async site => {
+          await runConcurrentPool(candidates, 4, async site => {
             if (!Array.isArray(site.categories) || !site.categories.length) await loadTvboxCategories(site);
-          }));
+          });
+
+          let matched = candidates
+            .map(site => ({ site, category: findTvboxCategoryId(site, category) }))
+            .filter(item => item.category);
+
+          if (!matched.length) {
+            const extra = state.tvboxSites
+              .filter(site => site.enabled !== false && site.supported && !candidates.includes(site))
+              .sort((a, b) => (a.healthLatencyMs || 99999) - (b.healthLatencyMs || 99999))
+              .slice(0, 12);
+            await runConcurrentPool(extra, 4, async site => {
+              if (!Array.isArray(site.categories) || !site.categories.length) await loadTvboxCategories(site);
+            });
+            candidates = [...candidates, ...extra];
+            matched = candidates
+              .map(site => ({ site, category: findTvboxCategoryId(site, category) }))
+              .filter(item => item.category);
+          }
         }
 
         const matched = candidates
@@ -2162,7 +2722,8 @@
 
         if (!matched.length) {
           status.status = 'empty';
-          status.message = '已连接站点中没有识别到该大类。可进入站点查看原始分类，或在站点诊断中检查分类接口。';
+          status.message = `已连接站点中没有识别到「${category}」分类。可进入站点查看原始分类，或在站点诊断中检查分类接口。`;
+          status.needsRecheck = false;
           return;
         }
 
@@ -2176,38 +2737,74 @@
           return;
         }
 
-        const results = await Promise.all(requested.map(async ({ site, category: rawCategory }) => {
+        const results = [];
+        await runConcurrentPool(requested, 4, async ({ site, category: rawCategory }) => {
           const page = append ? (Number(pagers[site.id]?.page) || 1) + 1 : 1;
           try {
-            const result = await requestTvboxList(site, { page, category: rawCategory.id });
-            const items = result.rawList.map((raw, index) => {
+            const result = await requestTvboxList(site, {
+              page,
+              category: rawCategory.id,
+              categoryName: rawCategory.name,
+              globalCategory: category,
+              homeFingerprint: site.homeFingerprint
+            });
+            if (result.categoryParam && !site.categoryParam) site.categoryParam = result.categoryParam;
+            site.categoryDiagnostics = site.categoryDiagnostics || {};
+            site.categoryDiagnostics[rawCategory.id] = {
+              ...(result.categoryValidation || {}),
+              param: result.categoryParam || site.categoryParam || '',
+              requestUrl: result.requestUrl || '',
+              updatedAt: Date.now()
+            };
+            const trustedRaw = filterTvboxRawForCategory(result.rawList, result, rawCategory, category);
+            const rejectedCount = result.rawList.length - trustedRaw.length;
+            const items = trustedRaw.map((raw, index) => {
               const card = normalizeTvboxCard(raw, site, index);
               return card ? {
                 ...card,
                 globalCategory: category,
                 tvboxCategoryId: rawCategory.id,
                 tvboxCategoryName: rawCategory.name,
-                tvboxHealthStatus: site.healthStatus
+                tvboxHealthStatus: site.healthStatus,
+                categoryVerified: result.categoryValidation?.status === 'ok',
+                categoryUnverified: ['weak', 'unknown'].includes(result.categoryValidation?.status)
               } : null;
             }).filter(Boolean);
             upsertMovies(items);
-            return { site, category: rawCategory, page, items, hasMore: result.hasMore, ok: true };
+            results.push({
+              site,
+              category: rawCategory,
+              page,
+              items,
+              hasMore: result.hasMore,
+              ok: true,
+              rejectedCount,
+              categoryParam: result.categoryParam,
+              validation: result.categoryValidation,
+              paramAttempts: result.categoryParamAttempts
+            });
           } catch (error) {
-            return { site, category: rawCategory, page, items: [], hasMore: false, ok: false, error };
+            results.push({ site, category: rawCategory, page, items: [], hasMore: false, ok: false, error });
           }
-        }));
+        });
 
         if (token !== state.tvboxCategoryTokens[category]) return;
         const newItems = [];
+        status.rejected = 0;
         results.forEach(result => {
           if (result.ok) {
             status.success += 1;
+            status.rejected += Number(result.rejectedCount || 0);
             newItems.push(...result.items);
+            if (['weak', 'mismatch', 'suspect'].includes(result.validation?.status)) status.warnings += 1;
+            if (result.paramAttempts?.length > 1 || (result.categoryParam && result.categoryParam !== 't')) status.paramFallbacks += 1;
             pagers[result.site.id] = {
               page: result.page,
               hasMore: result.hasMore,
               categoryId: result.category.id,
-              categoryName: result.category.name
+              categoryName: result.category.name,
+              categoryParam: result.categoryParam,
+              validation: result.validation
             };
           } else {
             status.failed += 1;
@@ -2215,17 +2812,26 @@
           }
         });
         state.tvboxCategoryPagers[category] = pagers;
+        persistTvbox();
         status.items = dedupeMoviesByTitle([...status.items, ...newItems]);
         status.hasMore = Object.values(pagers).some(page => page.hasMore);
         status.status = status.items.length ? 'ok' : (status.failed ? 'error' : 'empty');
+        if (status.items.length) status.recheckCount = 0;
+        const recheckCount = Number(status.recheckCount || 0);
+        status.needsRecheck = status.warnings > 0 && status.items.length === 0 && recheckCount < 2;
+        if (status.needsRecheck) status.recheckCount = recheckCount + 1;
+        const warningText = status.warnings ? `，${status.warnings} 个源分类匹配较弱` : '';
+        const rejectedText = status.rejected ? `，已剔除 ${status.rejected} 条疑似混类内容` : '';
+        const paramText = status.paramFallbacks ? `，${status.paramFallbacks} 个源已切换分类参数` : '';
         status.message = status.items.length
-          ? `已聚合 ${status.items.length} 条，成功 ${status.success} 个源，失败 ${status.failed} 个源`
+          ? `已聚合 ${status.items.length} 条，成功 ${status.success} 个源，失败 ${status.failed} 个源${warningText}${rejectedText}${paramText}`
           : status.failed
             ? `分类请求失败 ${status.failed} 个源；可查看站点诊断或稍后重试`
-            : '该分类没有返回可识别影片';
+            : `已连接站点返回的内容与「${category}」不一致，已隐藏混类结果；可点击重试或进入站点手动选择分类`;
       } catch (error) {
         if (token !== state.tvboxCategoryTokens[category]) return;
         status.status = 'error';
+        status.needsRecheck = false;
         status.message = error.message || '分类聚合失败';
       } finally {
         if (token === state.tvboxCategoryTokens[category]) {
@@ -2477,9 +3083,36 @@
       if (!site) return renderTvboxHome();
       const categories = site.categories || [];
       const items = state.tvboxItems;
+      const localFilterKey = tvboxLocalFilterKey(site);
+      const localFilters = state.tvboxLocalFilters[localFilterKey] || {};
+      const filteredItems = applyHomeCategoryFilters(items, localFilters);
+      const localFilterBar = items.length ? homeCategoryFilterBar(
+        '当前站点',
+        homeCategoryFilterOptions(items),
+        localFilters,
+        'tvboxLocalFilter',
+        'clearTvboxLocalFilters',
+        `data-filter-key="${esc(localFilterKey)}"`
+      ) : '';
       const selectedFilters = state.tvboxFilterValues[site.id]?.[state.tvboxCategory] || {};
       const filterGroups = !state.tvboxKeyword ? (site.filters?.[state.tvboxCategory] || []) : [];
       const activeFilterCount = Object.values(selectedFilters).filter(Boolean).length;
+      const validation = state.tvboxCategoryValidation;
+      const validationBanner = !state.tvboxKeyword && validation && ['weak', 'mismatch', 'suspect'].includes(validation.status) ? `
+        <div style="margin:10px 0;padding:10px 12px;border:1px solid #f0c36d;border-radius:10px;background:#fff8e6;color:#7a5410;font-size:13px;line-height:1.5">
+          ${validation.status === 'suspect' ? '返回内容与首页内容高度重合，已按疑似混类处理' : validation.status === 'mismatch' ? '接口返回的分类标识与当前大类匹配度较低' : '接口返回内容可能混入了其他分类'}（匹配 ${Math.round((validation.ratio || 0) * 100)}%，首页重合 ${Math.round((validation.homeOverlap || 0) * 100)}%，参数 ${esc(validation.requestedParam || site.categoryParam || 't')}）。可点“诊断”查看请求地址，或刷新后切换其他源。
+        </div>
+      ` : '';
+      const cacheBanner = state.tvboxStaleCache && items.length ? `
+        <div style="margin:10px 0;padding:10px 12px;border:1px solid #c8d7ff;border-radius:10px;background:#f4f7ff;color:#28437a;font-size:13px;line-height:1.5">
+          正在后台更新；当前显示的是${state.tvboxLastUpdatedAt ? new Date(state.tvboxLastUpdatedAt).toLocaleTimeString() : '上次'}缓存。
+        </div>
+      ` : '';
+      const partialErrorBanner = state.tvboxError && items.length ? `
+        <div style="margin:10px 0;padding:10px 12px;border:1px solid #f1b5b5;border-radius:10px;background:#fff4f4;color:#8a2b2b;font-size:13px;line-height:1.5">
+          ${esc(state.tvboxError)}
+        </div>
+      ` : '';
       return `
         <div class="tvbox-browse-head">
           <button class="tvbox-back" data-action="tvboxBack" aria-label="返回站点列表">‹</button>
@@ -2517,6 +3150,10 @@
             <button class="btn btn-secondary btn-sm" type="button" data-action="clearTvboxFilters" data-id="${esc(site.id)}">清除筛选</button>
           </details>
         ` : ''}
+        ${validationBanner}
+        ${cacheBanner}
+        ${partialErrorBanner}
+        ${localFilterBar}
         ${state.tvboxLoading && !items.length ? skeletonGrid(6) : ''}
         ${state.tvboxError && !items.length ? `
           <div class="tvbox-empty">
@@ -2528,7 +3165,13 @@
             </div>
           </div>
         ` : ''}
-        ${items.length ? `<div class="grid">${items.map(movie => posterCard(movie)).join('')}</div>` : ''}
+        ${items.length && !filteredItems.length ? `
+          <div class="tvbox-empty">
+            <strong>当前筛选没有匹配内容</strong>
+            <p>请调整年份、类型、地区或语言条件。</p>
+            <button class="btn btn-primary" data-action="clearTvboxLocalFilters" data-filter-key="${esc(localFilterKey)}">清除本地筛选</button>
+          </div>` : ''}
+        ${filteredItems.length ? `<div class="grid">${filteredItems.map(movie => posterCard(movie)).join('')}</div>` : ''}
         ${state.tvboxLoading && items.length ? '<div class="tvbox-empty">正在加载更多…</div>' : ''}
         ${!state.tvboxLoading && items.length && state.tvboxHasMore ? `
           <button class="btn btn-secondary tvbox-load-more" data-action="loadTvboxMore">加载下一页</button>
@@ -2729,10 +3372,13 @@
       return `${raw}?url=${encodeURIComponent(url)}`;
     }
 
-    async function fetchText(url, timeout = 12000) {
+    async function fetchText(url, timeout = 12000, externalSignal = null) {
       const requestUrl = proxyFetchUrl(url);
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeout);
+      const onExternalAbort = () => controller.abort();
+      if (externalSignal?.aborted) controller.abort();
+      else externalSignal?.addEventListener('abort', onExternalAbort, { once: true });
       const started = performance.now();
       try {
         const response = await fetch(requestUrl, {
@@ -2751,11 +3397,12 @@
       } catch (error) {
         error.requestUrl = error.requestUrl || requestUrl;
         error.elapsedMs = error.elapsedMs || Math.round(performance.now() - started);
-        if (error.name === 'AbortError') error.message = `请求超时（${timeout}ms）`;
+        if (error.name === 'AbortError') error.message = externalSignal?.aborted ? '请求已取消' : `请求超时（${timeout}ms）`;
         else if (error.message === 'Failed to fetch') error.message = '网络请求失败，可能是跨域限制、证书、域名或网络不可达';
         throw error;
       } finally {
         clearTimeout(timer);
+        externalSignal?.removeEventListener('abort', onExternalAbort);
       }
     }
 
@@ -2815,8 +3462,8 @@
       return { class: classList, list, page, pagecount, total };
     }
 
-    async function fetchTvboxData(url, timeout = 12000) {
-      const result = await fetchText(url, timeout);
+    async function fetchTvboxData(url, timeout = 12000, signal = null) {
+      const result = await fetchText(url, timeout, signal);
       const trimmed = result.text.trim();
       if (trimmed.startsWith('<')) {
         const payload = parseTvboxXml(result.text);
@@ -3067,15 +3714,124 @@
       Store.write(STORAGE_KEYS.searchHistory, state.searchHistory);
     }
 
+    function normalizeSearchText(value) {
+      return String(value || '').toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, '');
+    }
+
+    function fuzzySubsequence(text, query) {
+      if (!query) return false;
+      let cursor = 0;
+      for (const char of text) {
+        if (char === query[cursor]) cursor += 1;
+        if (cursor === query.length) return true;
+      }
+      return false;
+    }
+
+    function fuzzyMatchQuality(text, query) {
+      if (!query || !fuzzySubsequence(text, query)) return 0;
+      let cursor = 0;
+      let skipped = 0;
+      let firstIndex = -1;
+      let lastIndex = -1;
+      for (let index = 0; index < text.length; index += 1) {
+        if (text[index] === query[cursor]) {
+          if (firstIndex < 0) firstIndex = index;
+          lastIndex = index;
+          cursor += 1;
+          if (cursor === query.length) break;
+        } else if (cursor < query.length) {
+          skipped += 1;
+        }
+      }
+      const span = Math.max(1, lastIndex - firstIndex + 1);
+      const density = query.length / span;
+      const gapPenalty = Math.max(0, 1 - skipped / Math.max(1, text.length));
+      return Math.max(0, Math.min(1, density * 0.75 + gapPenalty * 0.25));
+    }
+
+    function movieSearchScore(movie, query) {
+      const rawTokens = String(query || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+      const tokens = rawTokens.map(normalizeSearchText).filter(Boolean);
+      if (!tokens.length) return 0;
+      const title = normalizeSearchText(movie.title);
+      const searchableText = normalizeSearchText([
+        movie.title,
+        movie.originalName,
+        movie.actors,
+        movie.director,
+        movie.type,
+        movie.typeName,
+        movie.vodClass,
+        movie.globalCategory,
+        movie.tvboxCategoryName,
+        movie.area,
+        movie.language,
+        movie.genreTags?.join(' '),
+        movie.year,
+        movie.rating,
+        movie.desc
+      ].filter(Boolean).join(' '));
+
+      let total = 0;
+      for (const token of tokens) {
+        let score = 0;
+        const titleDensity = Math.min(1, token.length / Math.max(1, title.length));
+        if (title === token) score += 120;
+        else if (title.startsWith(token)) score += 92 + titleDensity * 8;
+        else if (title.includes(token)) score += 70 + titleDensity * 8;
+        else if (fuzzySubsequence(title, token)) score += 38 + fuzzyMatchQuality(title, token) * 10;
+
+        if (movie.actors && normalizeSearchText(movie.actors).includes(token)) score += 28;
+        if (movie.director && normalizeSearchText(movie.director).includes(token)) score += 24;
+        if (movie.year && String(movie.year).includes(token)) score += 22;
+        if (movie.area && normalizeSearchText(movie.area).includes(token)) score += 20;
+        if (movie.language && normalizeSearchText(movie.language).includes(token)) score += 16;
+        if (movie.genreTags?.some(tag => normalizeSearchText(tag).includes(token))) score += 18;
+        if ([movie.type, movie.typeName, movie.vodClass].some(value => normalizeSearchText(value).includes(token))) score += 15;
+        if (movie.globalCategory && normalizeSearchText(movie.globalCategory).includes(token)) score += 30;
+        if (movie.tvboxCategoryName && normalizeSearchText(movie.tvboxCategoryName).includes(token)) score += 20;
+        if (movie.desc && normalizeSearchText(movie.desc).includes(token)) score += 8;
+
+        if (!score) return 0;
+        total += score;
+      }
+      return total;
+    }
+
+    function rankMoviesBySearch(movies, query) {
+      const q = String(query || '').trim();
+      if (!q) return movies;
+      return movies
+        .map(movie => ({ movie, score: movieSearchScore(movie, q) }))
+        .filter(item => item.score > 0)
+        .sort((a, b) => {
+          if (b.score !== a.score) return b.score - a.score;
+          const yearDiff = Number(b.movie.year || 0) - Number(a.movie.year || 0);
+          if (yearDiff) return yearDiff;
+          const ratingDiff = Number(b.movie.rating || 0) - Number(a.movie.rating || 0);
+          return ratingDiff;
+        })
+        .map(item => item.movie);
+    }
+
+    function movieMatchesGlobalCategory(movie, category) {
+      if (!category || category === '主页') return true;
+      if (movie.globalCategory) return movie.globalCategory === category;
+      const text = [movie.type, movie.typeName, movie.vodClass, movie.title].filter(Boolean).join(' ');
+      if (category === '短剧') return /短剧|微短剧|竖屏剧/.test(text);
+      if (movie.tvboxSiteId) {
+        const classified = classifyTvboxCategoryName(movie.typeName || movie.type || movie.vodClass || '');
+        if (classified && classified !== '其他') return classified === category;
+      }
+      return String(movie.type || '').includes(category)
+        || String(movie.typeName || '').includes(category)
+        || String(movie.vodClass || '').includes(category);
+    }
+
     function filterMovies(keyword = '', category = '主页') {
-      const q = keyword.trim().toLowerCase();
-      return state.movies.filter(movie => {
-        const categoryMatch = category === '主页'
-          || movie.globalCategory === category
-          || (category === '短剧' ? /短剧|微短剧|短剧/.test(movie.type + movie.title) : String(movie.type).includes(category));
-        const searchMatch = !q || [movie.title, movie.desc, movie.type, movie.year, movie.rating, movie.actors, movie.director].join(' ').toLowerCase().includes(q);
-        return categoryMatch && searchMatch;
-      });
+      const categoryMatched = state.movies.filter(movie => movieMatchesGlobalCategory(movie, category));
+      return rankMoviesBySearch(categoryMatched, keyword);
     }
 
     function posterCard(movie, options = {}) {
@@ -3146,6 +3902,98 @@
       requestAnimationFrame(() => dock.classList.add('show'));
     }
 
+    function homeCategoryBaseItems(category) {
+      const agg = tvboxCategoryState(category);
+      const aggItems = (agg.items || []).filter(movie => movie.globalCategory === category);
+      const localItems = state.movies.filter(movie => !movie.tvboxSiteId && movieMatchesGlobalCategory(movie, category));
+      return dedupeMoviesByTitle([...aggItems, ...localItems]);
+    }
+
+    function normalizeRegionTag(value) {
+      const raw = String(value || '').trim();
+      if (!raw) return '';
+      const aliases = {
+        '内地': '中国大陆',
+        '大陆': '中国大陆',
+        '中国内地': '中国大陆',
+        '中国香港': '中国香港',
+        '香港': '中国香港',
+        '中国台湾': '中国台湾',
+        '台湾': '中国台湾',
+        '中国澳门': '中国澳门',
+        '澳门': '中国澳门'
+      };
+      return aliases[raw] || raw.replace(/^中国(?=香港|台湾|澳门)/, '');
+    }
+
+    function movieRegionTags(movie) {
+      return splitTvboxTags(movie?.area).map(normalizeRegionTag).filter(Boolean);
+    }
+
+    function movieLanguageTags(movie) {
+      return splitTvboxTags(movie?.language).map(value => value.trim()).filter(Boolean);
+    }
+
+    function homeCategoryFilterOptions(items) {
+      const years = [...new Set(items.map(movie => movie.year).filter(Boolean).map(String))].sort((a, b) => Number(b) - Number(a));
+      const areas = [...new Set(items.flatMap(movieRegionTags))].sort((a, b) => a.localeCompare(b, 'zh-CN'));
+      const languages = [...new Set(items.flatMap(movieLanguageTags))].sort((a, b) => a.localeCompare(b, 'zh-CN'));
+      const genres = [...new Set(items.flatMap(movie => Array.isArray(movie.genreTags) ? movie.genreTags : []))].sort((a, b) => a.localeCompare(b, 'zh-CN'));
+      return { years, areas, languages, genres };
+    }
+
+    function applyHomeCategoryFilters(items, filters = {}) {
+      const filtered = items.filter(movie => {
+        if (filters.year && String(movie.year || '') !== String(filters.year)) return false;
+        if (filters.area && !movieRegionTags(movie).includes(filters.area)) return false;
+        if (filters.language && !movieLanguageTags(movie).includes(filters.language)) return false;
+        if (filters.genre) {
+          const genreText = [movie.genreTags?.join(' '), movie.type, movie.typeName, movie.vodClass].filter(Boolean).join(' ');
+          if (!genreText.includes(filters.genre)) return false;
+        }
+        return true;
+      });
+      if (filters.sort === 'rating') {
+        return filtered.sort((a, b) => Number(b.rating || 0) - Number(a.rating || 0) || Number(b.year || 0) - Number(a.year || 0));
+      }
+      if (filters.sort === 'title') {
+        return filtered.sort((a, b) => String(a.title || '').localeCompare(String(b.title || ''), 'zh-CN'));
+      }
+      return filtered.sort((a, b) => Number(b.year || 0) - Number(a.year || 0) || Number(b.rating || 0) - Number(a.rating || 0));
+    }
+
+    function homeCategoryFilterBar(category, options, filters, action = 'homeCategoryFilter', clearAction = 'clearHomeCategoryFilters', extraData = '') {
+      const select = (key, label, values) => `
+        <label class="filter-select">
+          <span>${esc(label)}</span>
+          <select data-action="${action}" data-key="${key}" ${extraData} aria-label="${esc(label)}">
+            <option value="">全部</option>
+            ${values.map(value => `<option value="${esc(value)}" ${filters[key] === value ? 'selected' : ''}>${esc(value)}</option>`).join('')}
+          </select>
+        </label>`;
+      const hasFilter = Object.values(filters).some(Boolean);
+      return `
+        <div class="filter-bar" role="group" aria-label="${esc(category)}筛选">
+          ${select('year', '年份', options.years)}
+          ${select('genre', '类型', options.genres)}
+          ${select('area', '地区', options.areas)}
+          ${select('language', '语言', options.languages)}
+          <label class="filter-select">
+            <span>排序</span>
+            <select data-action="${action}" data-key="sort" ${extraData} aria-label="排序方式">
+              <option value="newest" ${filters.sort === 'newest' || !filters.sort ? 'selected' : ''}>最新</option>
+              <option value="rating" ${filters.sort === 'rating' ? 'selected' : ''}>评分</option>
+              <option value="title" ${filters.sort === 'title' ? 'selected' : ''}>名称</option>
+            </select>
+          </label>
+          ${hasFilter ? `<button class="mini-btn" type="button" data-action="${clearAction}" ${extraData}>清除筛选</button>` : ''}
+        </div>`;
+    }
+
+    function tvboxLocalFilterKey(site) {
+      return `${site?.id || 'unknown'}:${state.tvboxCategory || 'home'}:${state.tvboxKeyword || ''}`;
+    }
+
     function renderHome() {
       renderCategoryBar();
       const page = $('#page-home');
@@ -3163,9 +4011,12 @@
       if (state.category !== '主页') {
         ensureTvboxCategory(state.category);
         const agg = tvboxCategoryState(state.category);
-        const list = dedupeMoviesByTitle(filterMovies('', state.category));
-        const visible = list.slice(0, RENDER_LIMIT);
-        const moreNote = list.length > RENDER_LIMIT ? `<p class="safe-note">当前显示前 ${RENDER_LIMIT} 条，可继续添加分页或使用搜索缩小范围。</p>` : '';
+        const baseList = homeCategoryBaseItems(state.category);
+        const filters = state.homeCategoryFilters[state.category] || {};
+        const filteredList = applyHomeCategoryFilters(baseList, filters);
+        const visible = filteredList.slice(0, RENDER_LIMIT);
+        const moreNote = filteredList.length > RENDER_LIMIT ? `<p class="safe-note">当前显示前 ${RENDER_LIMIT} 条，可继续加载更多或使用筛选缩小范围。</p>` : '';
+        const filterBar = baseList.length ? homeCategoryFilterBar(state.category, homeCategoryFilterOptions(baseList), filters) : '';
         const statusBanner = agg.loading
           ? `<div class="tvbox-aggregate-status"><span class="spinner"></span><span>${esc(agg.message || '正在聚合 TVBox 分类…')}</span></div>`
           : agg.message
@@ -3174,19 +4025,21 @@
                 <button class="mini-btn" type="button" data-action="refreshTvboxCategory">重试</button>
               </div>`
             : '';
-        const emptyContent = agg.loading ? skeletonGrid(9) : `
+        const emptyContent = agg.loading && !baseList.length ? skeletonGrid(9) : `
           <div class="empty">
             <div class="empty-icon">◌</div>
-            <strong>${agg.status === 'error' ? '分类聚合失败' : '暂无分类内容'}</strong>
-            <p>${esc(agg.message || '当前分类没有可识别影片。TVBox 配置是站点目录，需要先读取站点分类，再按电视剧、电影、综艺、动漫等大类聚合。')}</p>
+            <strong>${baseList.length && !filteredList.length ? '当前筛选没有匹配内容' : agg.status === 'error' ? '分类聚合失败' : '暂无分类内容'}</strong>
+            <p>${esc(baseList.length && !filteredList.length ? '请调整年份、类型、地区或语言筛选条件。' : agg.message || '当前分类没有可识别影片。TVBox 配置是站点目录，需要先读取站点分类，再按电视剧、电影、综艺、动漫等大类聚合。')}</p>
             <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
-              <button class="btn btn-primary" type="button" data-action="refreshTvboxCategory">${agg.status === 'error' ? '重新聚合' : '聚合 TVBox 分类'}</button>
+              ${baseList.length && !filteredList.length ? `<button class="btn btn-primary" type="button" data-action="clearHomeCategoryFilters">清除筛选</button>` : ''}
+              <button class="btn btn-primary" type="button" data-action="refreshTvboxCategory">${agg.status === 'error' ? '重新聚合' : '重新检测分类'}</button>
               <button class="btn btn-secondary" type="button" data-action="refreshSources">刷新 JSON 数据源</button>
               ${tvboxSupported.length ? `<button class="btn btn-secondary" type="button" data-action="openTvbox">去 TVBox 选择站点</button>` : ''}
             </div>
           </div>`;
         page.innerHTML = `
-          <div class="section-head"><h2 class="section-title">${esc(state.category)}</h2><span class="section-more">${list.length} 条</span></div>
+          <div class="section-head"><h2 class="section-title">${esc(state.category)}</h2><span class="section-more">${filteredList.length} 条${baseList.length !== filteredList.length ? ` / ${baseList.length}` : ''}</span></div>
+          ${filterBar}
           ${statusBanner}
           ${visible.length ? `<div class="grid">${visible.map(m => posterCard(m)).join('')}</div>${moreNote}` : emptyContent}
           ${agg.hasMore ? `<button class="btn btn-secondary btn-block" style="margin-top:18px" type="button" data-action="loadTvboxCategoryMore" ${agg.loading ? 'disabled' : ''}>${agg.loading ? '加载中…' : '加载更多'}</button>` : ''}
@@ -3309,14 +4162,19 @@
         return;
       }
       const aggregateItems = Array.isArray(state.tvboxSearchResults) ? state.tvboxSearchResults : [];
-      const aggregateIds = new Set(aggregateItems.map(item => String(item.id)));
-      const localList = filterMovies(q).filter(item => !aggregateIds.has(String(item.id)));
-      const list = [...aggregateItems, ...localList];
+      const localList = filterMovies(q);
+      const merged = dedupeMoviesByTitle([...aggregateItems, ...localList]);
+      const list = rankMoviesBySearch(merged, q);
       const visible = list.slice(0, RENDER_LIMIT);
       const moreNote = list.length > RENDER_LIMIT ? `<p class="safe-note">当前显示前 ${RENDER_LIMIT} 条，请输入更精确的关键词缩小范围。</p>` : '';
       const statusEntries = Object.entries(state.tvboxSearchStatus || {});
       const successSites = statusEntries.filter(([, item]) => item.status === 'ok').length;
       const failedSites = statusEntries.filter(([, item]) => item.status === 'error').length;
+      const matchedCategory = CATEGORIES.find(category => category !== '主页' && normalizeSearchText(category) === normalizeSearchText(q));
+      const categoryShortcut = matchedCategory ? `
+        <div class="search-history" style="margin-bottom:12px">
+          <button class="chip active" type="button" data-action="category" data-category="${esc(matchedCategory)}">进入「${esc(matchedCategory)}」分类聚合</button>
+        </div>` : '';
       const aggregateNote = state.tvboxSearchRunning
         ? `<div class="tvbox-aggregate-status"><span class="spinner"></span>正在聚合 TVBox 站点搜索…</div>`
         : statusEntries.length
@@ -3324,6 +4182,7 @@
           : '';
       page.innerHTML = `
         <div class="section-head"><h2 class="section-title">“${esc(q)}” 的结果</h2><span class="section-more">${list.length} 条</span></div>
+        ${categoryShortcut}
         ${aggregateNote}
         ${visible.length ? `<div class="grid">${visible.map(m => posterCard({ ...m, titleHtml: highlight(m.title, q) })).join('')}</div>${moreNote}` : emptyState('没有找到匹配内容', '可以尝试更换关键词，或等待 TVBox 聚合搜索完成。')}
       `;
@@ -3345,10 +4204,27 @@
     }
 
     function renderShort() {
-      const list = filterMovies('', '短剧');
+      ensureTvboxCategory('短剧');
+      const agg = tvboxCategoryState('短剧');
+      const baseList = homeCategoryBaseItems('短剧');
+      const filters = state.homeCategoryFilters['短剧'] || {};
+      const list = applyHomeCategoryFilters(baseList, filters);
+      const filterBar = baseList.length ? homeCategoryFilterBar('短剧', homeCategoryFilterOptions(baseList), filters, 'homeCategoryFilter', 'clearHomeCategoryFilters', 'data-group="短剧"') : '';
+      const statusBanner = agg.loading
+        ? `<div class="tvbox-aggregate-status"><span class="spinner"></span><span>${esc(agg.message || '正在聚合短剧分类…')}</span></div>`
+        : agg.message
+          ? `<div class="tvbox-aggregate-status ${agg.status === 'error' ? 'is-error' : ''}"><span>${esc(agg.message)}</span><button class="mini-btn" type="button" data-action="refreshTvboxCategory">重试</button></div>`
+          : '';
+      const empty = baseList.length && !list.length
+        ? emptyState('当前筛选没有匹配内容', '请调整年份、类型、地区或语言条件。')
+        : agg.loading && !baseList.length
+          ? skeletonGrid(9)
+          : emptyState('暂未发现短剧分类', '已连接站点没有识别到“短剧/微短剧/竖屏剧”；可进入 TVBox 站点查看原始分类，或导入包含短剧字段的合法 JSON。');
       $('#page-short').innerHTML = `
-        <div class="section-head"><h2 class="section-title">短剧专区</h2><span class="section-more">${list.length} 部</span></div>
-        ${list.length ? `<div class="grid">${list.map(m => posterCard(m)).join('')}</div>` : emptyState('暂无短剧数据', '在合法 JSON 的类型字段中填写“短剧”“微短剧”等，或导入包含短剧的本地 JSON。')}
+        <div class="section-head"><h2 class="section-title">短剧专区</h2><span class="section-more">${list.length} 部${baseList.length !== list.length ? ` / ${baseList.length}` : ''}</span></div>
+        ${filterBar}
+        ${statusBanner}
+        ${list.length ? `<div class="grid">${list.map(m => posterCard(m)).join('')}</div>` : empty}
       `;
     }
 
@@ -4305,13 +5181,46 @@
           state.tvboxCategory = '';
           state.tvboxPage = 1;
           state.tvboxHasMore = false;
-          state.tvboxItems = [];
+          state.tvboxError = '';
+          state.tvboxStaleCache = false;
+          state.tvboxCategoryValidation = null;
+          state.tvboxLastUpdatedAt = 0;
+          const activeSite = activeTvboxSite();
+          const searchCacheKey = tvboxBrowseCacheKey(
+            activeSite,
+            '',
+            state.tvboxKeyword,
+            state.tvboxFilterValues[state.tvboxActiveSiteId]?.[''] || {}
+          );
+          if (!state.tvboxBrowseCache[searchCacheKey]?.items?.length && !state.tvboxBrowseCache[searchCacheKey]?.empty) state.tvboxItems = [];
           loadTvboxBrowse(false);
         }
       });
       document.addEventListener('change', event => {
         if (event.target.id === 'tvboxHealthSort') {
           state.tvboxHealthSort = event.target.value;
+          renderTvbox();
+          return;
+        }
+        const homeFilterSelect = event.target.closest('[data-action="homeCategoryFilter"]');
+        if (homeFilterSelect) {
+          const group = homeFilterSelect.dataset.group || state.category;
+          if (group && group !== '主页') {
+            const key = homeFilterSelect.dataset.key;
+            if (!state.homeCategoryFilters[group]) state.homeCategoryFilters[group] = {};
+            if (homeFilterSelect.value) state.homeCategoryFilters[group][key] = homeFilterSelect.value;
+            else delete state.homeCategoryFilters[group][key];
+            route();
+            return;
+          }
+        }
+        const tvboxLocalSelect = event.target.closest('[data-action="tvboxLocalFilter"]');
+        if (tvboxLocalSelect) {
+          const filterKey = tvboxLocalSelect.dataset.filterKey || tvboxLocalFilterKey(activeTvboxSite());
+          if (!state.tvboxLocalFilters[filterKey]) state.tvboxLocalFilters[filterKey] = {};
+          const key = tvboxLocalSelect.dataset.key;
+          if (tvboxLocalSelect.value) state.tvboxLocalFilters[filterKey][key] = tvboxLocalSelect.value;
+          else delete state.tvboxLocalFilters[filterKey][key];
           renderTvbox();
           return;
         }
@@ -4325,7 +5234,18 @@
           state.tvboxFilterValues[siteId][category][key] = filterSelect.value;
           state.tvboxPage = 1;
           state.tvboxHasMore = false;
-          state.tvboxItems = [];
+          state.tvboxError = '';
+          state.tvboxStaleCache = false;
+          state.tvboxCategoryValidation = null;
+          state.tvboxLastUpdatedAt = 0;
+          const activeSite = activeTvboxSite();
+          const filterCacheKey = tvboxBrowseCacheKey(
+            activeSite,
+            category,
+            state.tvboxKeyword,
+            state.tvboxFilterValues[siteId][category]
+          );
+          if (!state.tvboxBrowseCache[filterCacheKey]?.items?.length && !state.tvboxBrowseCache[filterCacheKey]?.empty) state.tvboxItems = [];
           loadTvboxBrowse(false);
         }
       });
@@ -4334,10 +5254,10 @@
         const actionEl = event.target.closest('[data-action],[data-route]');
         if (!actionEl) return;
         const action = actionEl.dataset.action;
-        const route = actionEl.dataset.route;
+        const routePath = actionEl.dataset.route;
         const id = actionEl.dataset.id;
 
-        if (route) { navigate('#/' + route); return; }
+        if (routePath) { navigate('#/' + routePath); return; }
         if (!action) return;
 
         switch (action) {
@@ -4351,6 +5271,18 @@
           case 'loadTvboxCategoryMore':
             aggregateTvboxCategory(state.category, { append: true });
             break;
+          case 'clearHomeCategoryFilters': {
+            const filterGroup = actionEl.dataset.group || state.category;
+            delete state.homeCategoryFilters[filterGroup];
+            route();
+            break;
+          }
+          case 'clearTvboxLocalFilters': {
+            const key = actionEl.dataset.filterKey || tvboxLocalFilterKey(activeTvboxSite());
+            delete state.tvboxLocalFilters[key];
+            renderTvbox();
+            break;
+          }
           case 'openDetail': {
             const movie = getMovie(id);
             if (movie?.tvboxSiteId) openTvboxDetail(id);
@@ -4398,7 +5330,21 @@
             const siteId = id;
             if (state.tvboxFilterValues[siteId]) state.tvboxFilterValues[siteId][state.tvboxCategory] = {};
             state.tvboxPage = 1;
-            state.tvboxItems = [];
+            state.tvboxHasMore = false;
+            state.tvboxError = '';
+            state.tvboxStaleCache = false;
+            state.tvboxCategoryValidation = null;
+            state.tvboxLastUpdatedAt = 0;
+            const activeSite = activeTvboxSite();
+            const clearCacheKey = tvboxBrowseCacheKey(
+              activeSite,
+              state.tvboxCategory,
+              state.tvboxKeyword,
+              {}
+            );
+            if (!state.tvboxBrowseCache[clearCacheKey]?.items?.length && !state.tvboxBrowseCache[clearCacheKey]?.empty) {
+              state.tvboxItems = [];
+            }
             loadTvboxBrowse(false);
             break;
           }
@@ -4411,17 +5357,31 @@
             persistTvbox();
             navigate('#/tvbox');
             break;
-          case 'tvboxCategory':
+          case 'tvboxCategory': {
             state.tvboxCategory = actionEl.dataset.category || '';
             state.tvboxKeyword = '';
             state.tvboxPage = 1;
-            state.tvboxItems = [];
+            state.tvboxHasMore = false;
+            state.tvboxError = '';
+            state.tvboxStaleCache = false;
+            state.tvboxCategoryValidation = null;
+            state.tvboxLastUpdatedAt = 0;
             if (!state.tvboxFilterValues[state.tvboxActiveSiteId]) state.tvboxFilterValues[state.tvboxActiveSiteId] = {};
             if (!state.tvboxFilterValues[state.tvboxActiveSiteId][state.tvboxCategory]) {
               state.tvboxFilterValues[state.tvboxActiveSiteId][state.tvboxCategory] = {};
             }
+            const activeSite = activeTvboxSite();
+            const categoryCacheKey = tvboxBrowseCacheKey(
+              activeSite,
+              state.tvboxCategory,
+              state.tvboxKeyword,
+              state.tvboxFilterValues[state.tvboxActiveSiteId][state.tvboxCategory]
+            );
+            const cached = state.tvboxBrowseCache[categoryCacheKey];
+            if (!cached?.items?.length && !cached?.empty) state.tvboxItems = [];
             loadTvboxBrowse(false);
             break;
+          }
           case 'loadTvboxMore':
             loadTvboxBrowse(true);
             break;
@@ -4429,7 +5389,7 @@
           case 'refreshTvboxSite':
             state.tvboxPage = 1;
             state.tvboxItems = [];
-            loadTvboxBrowse(false);
+            loadTvboxBrowse(false, { force: true });
             break;
           case 'refreshTvboxConfig': {
             const source = state.sources.find(item => item.id === id);

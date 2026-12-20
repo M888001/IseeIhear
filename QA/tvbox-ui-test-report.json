@@ -1,0 +1,35 @@
+{
+  "generatedAt": "2026-12-20T03:28:23.337Z",
+  "results": [
+    {
+      "name": "切换分类后再返回命中内存缓存",
+      "pass": true,
+      "detail": "first=1, afterReturn=1, firstTitle=电视剧2-1"
+    },
+    {
+      "name": "完整列表线路可直接渲染且不请求详情",
+      "pass": true,
+      "detail": "detailRequests=0, episodeVisible=true"
+    },
+    {
+      "name": "刷新后持久化缓存仍可恢复",
+      "pass": true,
+      "detail": "newListRequests=0, title=电视剧2-1"
+    },
+    {
+      "name": "分类参数失败后自动回退到 tid",
+      "pass": true,
+      "detail": "https://mock.test/api?pg=1&ac=videolist | https://mock.test/api?pg=1&tid=2&ac=videolist"
+    },
+    {
+      "name": "快速切换分类后旧请求不覆盖新结果",
+      "pass": true,
+      "detail": "titles=电影1-1,电影1-2,电影1-3"
+    },
+    {
+      "name": "旧分类请求已被中止/取消",
+      "pass": true,
+      "detail": "t2Requests=1"
+    }
+  ]
+}
