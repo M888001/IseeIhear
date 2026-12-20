@@ -543,7 +543,7 @@
     'use strict';
 
     const APP_VERSION = 2;
-    const BUILD_ID = '20261220-0005';
+    const BUILD_ID = '20261220-0006';
     const STORAGE_KEYS = {
       meta: 'legal_video_meta_v2',
       favorites: 'legal_video_favorites_v2',
@@ -569,7 +569,8 @@
       proxyPrefix: '',
       tvboxAutoHealth: true,
       tvboxAutoSearch: true,
-      tvboxAutoAggregate: false
+      tvboxAutoAggregate: false,
+      tvboxAutoCategory: true
     };
 
     const DEMO_MOVIES = [
@@ -594,7 +595,11 @@
       if (!value) return '';
       try {
         const url = new URL(String(value), base);
-        if (url.protocol !== 'http:' && url.protocol !== 'https:') return '';
+        if (url.protocol === 'data:') {
+          if (!url.href.startsWith('data:image/')) return '';
+        } else if (url.protocol !== 'http:' && url.protocol !== 'https:' && url.protocol !== 'blob:') {
+          return '';
+        }
         return url.href;
       } catch {
         return '';
@@ -733,7 +738,8 @@
         proxyPrefix: typeof value.proxyPrefix === 'string' ? value.proxyPrefix.slice(0, 300).trim() : '',
         tvboxAutoHealth: value.tvboxAutoHealth !== false,
         tvboxAutoSearch: value.tvboxAutoSearch !== false,
-        tvboxAutoAggregate: value.tvboxAutoAggregate === true
+        tvboxAutoAggregate: value.tvboxAutoAggregate === true,
+        tvboxAutoCategory: value.tvboxAutoCategory !== false
       };
     }
 
@@ -802,6 +808,9 @@
       tvboxDetailToken: 0,
       tvboxAggregateIds: [],
       tvboxAggregateStatus: null,
+      tvboxCategoryResults: {},
+      tvboxCategoryPagers: {},
+      tvboxCategoryTokens: {},
       tvboxError: '',
       live: sanitizeLive(Store.read(STORAGE_KEYS.live, [])),
       favorites: sanitizeIdRecords(Store.read(STORAGE_KEYS.favorites, [])),
@@ -1297,7 +1306,7 @@
 
     function tvboxApiUrl(site, params = {}) {
       if (!site?.api) throw new Error('该站点没有可用的 API 地址');
-      const url = new URL(site.api);
+      const url = new URL(site.api, window.location.href);
       Object.entries(params).forEach(([key, value]) => {
         if (value === undefined || value === null || value === '') return;
         url.searchParams.set(key, String(value));
@@ -1391,6 +1400,84 @@
       return params;
     }
 
+    const TVBOX_CATEGORY_RULES = {
+      电影: [/电影/, /影片/, /院线/, /片$/, /(动作|喜剧|爱情|科幻|恐怖|剧情|战争|悬疑|犯罪|奇幻|古装|冒险|灾难|历史|传记)片/],
+      电视剧: [/电视剧/, /连续剧/, /剧集/, /国产剧/, /美剧/, /韩剧/, /日剧/, /港剧/, /台剧/, /泰剧/, /(古装|都市|悬疑|战争|科幻|喜剧|爱情|剧情|武侠|奇幻|刑侦|家庭|年代)剧/],
+      综艺: [/综艺/, /真人秀/, /脱口秀/, /娱乐/, /晚会/, /竞技/],
+      动漫: [/动漫/, /动画(?!电影)/, /番剧/, /国漫/, /日漫/, /欧美漫/, /动态漫/, /漫画/],
+      纪录片: [/纪录片/, /纪录/, /科教/],
+      短剧: [/短剧/, /微短剧/, /竖屏剧/]
+    };
+
+    function classifyTvboxCategoryName(name) {
+      const text = String(name || '').trim();
+      if (!text) return '';
+      if (/动画电影|动漫电影/.test(text)) return '电影';
+      for (const [global, patterns] of Object.entries(TVBOX_CATEGORY_RULES)) {
+        if (patterns.some(pattern => pattern.test(text))) return global;
+      }
+      return '';
+    }
+
+    function findTvboxCategoryId(site, globalCategory) {
+      const categories = Array.isArray(site.categories) ? site.categories : [];
+      let best = null;
+      let bestScore = 0;
+      categories.forEach(category => {
+        const name = String(category?.name || '');
+        const id = String(category?.id ?? '');
+        if (!id || !name) return;
+        const exact = name === globalCategory;
+        const classified = classifyTvboxCategoryName(name);
+        const includes = name.includes(globalCategory) || globalCategory.includes(name);
+        let score = exact ? 100 : classified === globalCategory ? 80 : includes ? 40 : 0;
+        if (globalCategory === '电影' && /片$/.test(name) && !/动画/.test(name)) score += 8;
+        if (globalCategory === '电视剧' && /剧$/.test(name)) score += 8;
+        if (score > bestScore) {
+          bestScore = score;
+          best = { id, name, score };
+        }
+      });
+      return bestScore >= 40 ? best : null;
+    }
+
+    function tvboxCategoryCandidateSites(globalCategory) {
+      const rank = { playable: 0, list_ok: 1, list_only: 2, empty: 3, unknown: 4, error: 5, unsupported: 6 };
+      const candidates = state.tvboxSites
+        .filter(site => site.enabled !== false && site.supported)
+        .sort((a, b) => {
+          const ra = rank[a.healthStatus] ?? 8;
+          const rb = rank[b.healthStatus] ?? 8;
+          if (ra !== rb) return ra - rb;
+          return (a.healthLatencyMs || 99999) - (b.healthLatencyMs || 99999) || (b.movieCount || 0) - (a.movieCount || 0);
+        });
+      const healthy = candidates.filter(site => ['playable', 'list_ok', 'list_only', 'empty', 'unknown'].includes(site.healthStatus));
+      return (healthy.length ? healthy : candidates).slice(0, 5);
+    }
+
+    function normalizeTvboxTitleKey(item) {
+      return `${String(item?.title || '').replace(/[\s\p{P}\p{S}]+/gu, '').toLowerCase()}|${Number(item?.year) || 0}`;
+    }
+
+    function dedupeMoviesByTitle(movies) {
+      const map = new Map();
+      movies.forEach(movie => {
+        if (!movie?.id) return;
+        const key = normalizeTvboxTitleKey(movie);
+        const old = map.get(key);
+        if (!old) {
+          map.set(key, movie);
+          return;
+        }
+        const oldRank = ['playable', 'list_ok', 'list_only'].includes(old.tvboxHealthStatus) ? 0 : 1;
+        const nextRank = ['playable', 'list_ok', 'list_only'].includes(movie.tvboxHealthStatus) ? 0 : 1;
+        const oldScore = Number(old.rating) || 0;
+        const nextScore = Number(movie.rating) || 0;
+        if (nextRank < oldRank || (nextRank === oldRank && nextScore > oldScore)) map.set(key, movie);
+      });
+      return Array.from(map.values());
+    }
+
     async function requestTvboxList(site, { page = 1, category = '', keyword = '', filterValues = {} } = {}) {
       const baseParams = {
         pg: page,
@@ -1406,8 +1493,14 @@
       try {
         const result = await fetchTvboxData(tvboxApiUrl(site, primaryParams));
         const rawList = tvboxListPayload(result.payload);
-        if (!rawList.length && !keyword) {
-          const fallback = await fetchTvboxData(tvboxApiUrl(site, { ...baseParams, ac: 'detail' }));
+        if (!rawList.length) {
+          const fallbackAc = keyword ? 'videolist' : 'detail';
+          const fallbackParams = {
+            ...baseParams,
+            ac: fallbackAc,
+            ...(keyword ? { wd: keyword } : {})
+          };
+          const fallback = await fetchTvboxData(tvboxApiUrl(site, fallbackParams));
           const fallbackList = tvboxListPayload(fallback.payload);
           if (fallbackList.length) {
             const pageInfo = tvboxPageInfo(fallback.payload, fallbackList, page);
@@ -1995,6 +2088,152 @@
       const page = parseHash().page;
       if (page === 'tvbox') renderTvbox();
       else if (page === 'home') renderHome();
+    }
+
+    function tvboxCategoryState(category) {
+      if (!state.tvboxCategoryResults[category]) {
+        state.tvboxCategoryResults[category] = {
+          items: [],
+          status: 'idle',
+          message: '',
+          loading: false,
+          total: 0,
+          success: 0,
+          failed: 0,
+          matched: 0,
+          hasMore: false,
+          updatedAt: 0
+        };
+      }
+      return state.tvboxCategoryResults[category];
+    }
+
+    function refreshTvboxCategoryView(category) {
+      const page = parseHash().page;
+      if (page === 'home' && state.category === category) renderHome();
+    }
+
+    function ensureTvboxCategory(category) {
+      if (!category || category === '主页' || state.settings.tvboxAutoCategory === false) return;
+      const status = tvboxCategoryState(category);
+      if (status.loading) return;
+      if (status.updatedAt && Date.now() - status.updatedAt < 10 * 60 * 1000) return;
+      aggregateTvboxCategory(category, { append: false });
+    }
+
+    async function aggregateTvboxCategory(category, { append = false, force = false } = {}) {
+      if (!category || category === '主页') return;
+      const status = tvboxCategoryState(category);
+      if (status.loading) return;
+      if (!append && !force && status.updatedAt && Date.now() - status.updatedAt < 10 * 60 * 1000) return;
+      const token = (state.tvboxCategoryTokens[category] || 0) + 1;
+      state.tvboxCategoryTokens[category] = token;
+      status.loading = true;
+      status.message = append ? '正在加载更多分类内容…' : '正在从健康源聚合分类…';
+      if (!append) {
+        status.items = [];
+        status.total = 0;
+        status.success = 0;
+        status.failed = 0;
+        status.matched = 0;
+        status.hasMore = false;
+        state.tvboxCategoryPagers[category] = {};
+      }
+      refreshTvboxCategoryView(category);
+      try {
+        const candidates = tvboxCategoryCandidateSites(category);
+        if (!candidates.length) {
+          status.status = 'empty';
+          status.message = '没有可网页适配的 TVBox 站点；请先导入配置或运行批量预检。';
+          return;
+        }
+
+        if (!append) {
+          await Promise.all(candidates.map(async site => {
+            if (!Array.isArray(site.categories) || !site.categories.length) await loadTvboxCategories(site);
+          }));
+        }
+
+        const matched = candidates
+          .map(site => ({ site, category: findTvboxCategoryId(site, category) }))
+          .filter(item => item.category);
+        status.total = candidates.length;
+        status.matched = matched.length;
+
+        if (!matched.length) {
+          status.status = 'empty';
+          status.message = '已连接站点中没有识别到该大类。可进入站点查看原始分类，或在站点诊断中检查分类接口。';
+          return;
+        }
+
+        const pagers = state.tvboxCategoryPagers[category] || {};
+        const requested = append
+          ? matched.filter(({ site }) => pagers[site.id]?.hasMore && pagers[site.id]?.page > 0)
+          : matched;
+        if (append && !requested.length) {
+          status.hasMore = false;
+          status.status = status.items.length ? 'ok' : 'empty';
+          return;
+        }
+
+        const results = await Promise.all(requested.map(async ({ site, category: rawCategory }) => {
+          const page = append ? (Number(pagers[site.id]?.page) || 1) + 1 : 1;
+          try {
+            const result = await requestTvboxList(site, { page, category: rawCategory.id });
+            const items = result.rawList.map((raw, index) => {
+              const card = normalizeTvboxCard(raw, site, index);
+              return card ? {
+                ...card,
+                globalCategory: category,
+                tvboxCategoryId: rawCategory.id,
+                tvboxCategoryName: rawCategory.name,
+                tvboxHealthStatus: site.healthStatus
+              } : null;
+            }).filter(Boolean);
+            upsertMovies(items);
+            return { site, category: rawCategory, page, items, hasMore: result.hasMore, ok: true };
+          } catch (error) {
+            return { site, category: rawCategory, page, items: [], hasMore: false, ok: false, error };
+          }
+        }));
+
+        if (token !== state.tvboxCategoryTokens[category]) return;
+        const newItems = [];
+        results.forEach(result => {
+          if (result.ok) {
+            status.success += 1;
+            newItems.push(...result.items);
+            pagers[result.site.id] = {
+              page: result.page,
+              hasMore: result.hasMore,
+              categoryId: result.category.id,
+              categoryName: result.category.name
+            };
+          } else {
+            status.failed += 1;
+            if (pagers[result.site.id]) pagers[result.site.id].hasMore = false;
+          }
+        });
+        state.tvboxCategoryPagers[category] = pagers;
+        status.items = dedupeMoviesByTitle([...status.items, ...newItems]);
+        status.hasMore = Object.values(pagers).some(page => page.hasMore);
+        status.status = status.items.length ? 'ok' : (status.failed ? 'error' : 'empty');
+        status.message = status.items.length
+          ? `已聚合 ${status.items.length} 条，成功 ${status.success} 个源，失败 ${status.failed} 个源`
+          : status.failed
+            ? `分类请求失败 ${status.failed} 个源；可查看站点诊断或稍后重试`
+            : '该分类没有返回可识别影片';
+      } catch (error) {
+        if (token !== state.tvboxCategoryTokens[category]) return;
+        status.status = 'error';
+        status.message = error.message || '分类聚合失败';
+      } finally {
+        if (token === state.tvboxCategoryTokens[category]) {
+          status.loading = false;
+          status.updatedAt = Date.now();
+          refreshTvboxCategoryView(category);
+        }
+      }
     }
 
     function buildTvboxDiagnostic(site) {
@@ -2832,6 +3071,7 @@
       const q = keyword.trim().toLowerCase();
       return state.movies.filter(movie => {
         const categoryMatch = category === '主页'
+          || movie.globalCategory === category
           || (category === '短剧' ? /短剧|微短剧|短剧/.test(movie.type + movie.title) : String(movie.type).includes(category));
         const searchMatch = !q || [movie.title, movie.desc, movie.type, movie.year, movie.rating, movie.actors, movie.director].join(' ').toLowerCase().includes(q);
         return categoryMatch && searchMatch;
@@ -2846,7 +3086,7 @@
       const titleHtml = movie.titleHtml || esc(title);
       return `
         <article class="poster-card" role="button" tabindex="0" data-action="openDetail" data-id="${esc(movie.id)}" aria-label="打开 ${esc(title)}">
-          <div class="poster poster-fallback" data-initial="${initial}">
+          <div class="poster ${cover ? '' : 'poster-fallback'}" data-initial="${initial}">
             ${cover ? `<img loading="lazy" decoding="async" src="${cover}" alt="${esc(title)}海报" referrerpolicy="no-referrer" />` : ''}
             ${badge ? `<span class="poster-badge">${badge}</span>` : ''}
             ${movie.tvboxSiteName ? `<span class="source-badge">${esc(movie.tvboxSiteName)}</span>` : ''}
@@ -2921,23 +3161,35 @@
       }
 
       if (state.category !== '主页') {
-        const list = filterMovies('', state.category);
+        ensureTvboxCategory(state.category);
+        const agg = tvboxCategoryState(state.category);
+        const list = dedupeMoviesByTitle(filterMovies('', state.category));
         const visible = list.slice(0, RENDER_LIMIT);
         const moreNote = list.length > RENDER_LIMIT ? `<p class="safe-note">当前显示前 ${RENDER_LIMIT} 条，可继续添加分页或使用搜索缩小范围。</p>` : '';
+        const statusBanner = agg.loading
+          ? `<div class="tvbox-aggregate-status"><span class="spinner"></span><span>${esc(agg.message || '正在聚合 TVBox 分类…')}</span></div>`
+          : agg.message
+            ? `<div class="tvbox-aggregate-status ${agg.status === 'error' ? 'is-error' : ''}">
+                <span>${esc(agg.message)}</span>
+                <button class="mini-btn" type="button" data-action="refreshTvboxCategory">重试</button>
+              </div>`
+            : '';
+        const emptyContent = agg.loading ? skeletonGrid(9) : `
+          <div class="empty">
+            <div class="empty-icon">◌</div>
+            <strong>${agg.status === 'error' ? '分类聚合失败' : '暂无分类内容'}</strong>
+            <p>${esc(agg.message || '当前分类没有可识别影片。TVBox 配置是站点目录，需要先读取站点分类，再按电视剧、电影、综艺、动漫等大类聚合。')}</p>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
+              <button class="btn btn-primary" type="button" data-action="refreshTvboxCategory">${agg.status === 'error' ? '重新聚合' : '聚合 TVBox 分类'}</button>
+              <button class="btn btn-secondary" type="button" data-action="refreshSources">刷新 JSON 数据源</button>
+              ${tvboxSupported.length ? `<button class="btn btn-secondary" type="button" data-action="openTvbox">去 TVBox 选择站点</button>` : ''}
+            </div>
+          </div>`;
         page.innerHTML = `
           <div class="section-head"><h2 class="section-title">${esc(state.category)}</h2><span class="section-more">${list.length} 条</span></div>
-          ${visible.length ? `<div class="grid">${visible.map(m => posterCard(m)).join('')}</div>${moreNote}` : `
-            <div class="empty">
-              <div class="empty-icon">◌</div>
-              <strong>暂无内容</strong>
-              <p>当前分类没有可识别影片。TVBox 配置是站点目录，需要进入具体站点后加载影片；普通 JSON 源则会直接聚合到这里。</p>
-              <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
-                <button class="btn btn-primary" type="button" data-action="refreshSources">刷新数据源</button>
-                ${tvboxSupported.length ? `<button class="btn btn-secondary" type="button" data-action="openTvbox">去 TVBox 选择站点</button>` : ''}
-              </div>
-            </div>
-          `}
-          ${loadMoreButton()}
+          ${statusBanner}
+          ${visible.length ? `<div class="grid">${visible.map(m => posterCard(m)).join('')}</div>${moreNote}` : emptyContent}
+          ${agg.hasMore ? `<button class="btn btn-secondary btn-block" style="margin-top:18px" type="button" data-action="loadTvboxCategoryMore" ${agg.loading ? 'disabled' : ''}>${agg.loading ? '加载中…' : '加载更多'}</button>` : ''}
         `;
         return;
       }
@@ -3117,7 +3369,7 @@
           const percent = progress?.duration ? Math.min(100, Math.round(progress.currentTime / progress.duration * 100)) : 0;
           return `
             <div class="history-item">
-              <div class="poster poster-fallback" role="button" tabindex="0" data-action="openDetail" data-id="${esc(item.id)}" data-initial="${esc(title.slice(0, 1))}">
+              <div class="poster ${cover ? '' : 'poster-fallback'}" role="button" tabindex="0" data-action="openDetail" data-id="${esc(item.id)}" data-initial="${esc(title.slice(0, 1))}">
                 ${cover ? `<img src="${cover}" alt="" referrerpolicy="no-referrer">` : ''}
               </div>
               <div class="history-info" role="button" tabindex="0" data-action="openDetail" data-id="${esc(item.id)}">
@@ -3165,6 +3417,7 @@
           <div class="setting-row"><div><div class="setting-label">自动批量预检 TVBox</div><div class="setting-desc">配置加载后并发探测列表、详情和线路，失败源会按原因分类</div></div><label class="switch"><input type="checkbox" data-setting="tvboxAutoHealth" ${settings.tvboxAutoHealth ? 'checked' : ''}><span></span></label></div>
           <div class="setting-row"><div><div class="setting-label">搜索时聚合 TVBox</div><div class="setting-desc">全局搜索会并发查询已启用的健康源，避免逐个站点手动搜索</div></div><label class="switch"><input type="checkbox" data-setting="tvboxAutoSearch" ${settings.tvboxAutoSearch ? 'checked' : ''}><span></span></label></div>
           <div class="setting-row"><div><div class="setting-label">首页自动聚合健康源</div><div class="setting-desc">仅取少量健康站点首页内容，不批量抓取全库</div></div><label class="switch"><input type="checkbox" data-setting="tvboxAutoAggregate" ${settings.tvboxAutoAggregate ? 'checked' : ''}><span></span></label></div>
+          <div class="setting-row"><div><div class="setting-label">分类页自动聚合 TVBox</div><div class="setting-desc">切换电影、电视剧、综艺、动漫等分类时，按源的原始分类名映射并聚合前几个可用源</div></div><label class="switch"><input type="checkbox" data-setting="tvboxAutoCategory" ${settings.tvboxAutoCategory ? 'checked' : ''}><span></span></label></div>
         </div>
         <div class="card" style="margin-top:12px">
           <div class="section-head" style="margin:0 0 10px"><h2 class="section-title" style="font-size:18px">数据与存储</h2></div>
@@ -3207,7 +3460,7 @@
         <div class="detail-hero">
           <img src="${safeUrl(movie.cover) || ''}" alt="" decoding="async" referrerpolicy="no-referrer" style="${safeUrl(movie.cover) ? '' : 'display:none'}">
           <div class="detail-hero-inner">
-            <div class="poster poster-fallback" data-initial="${esc(String(movie.title).slice(0, 1))}">
+            <div class="poster ${safeUrl(movie.cover) ? '' : 'poster-fallback'}" data-initial="${esc(String(movie.title).slice(0, 1))}">
               ${safeUrl(movie.cover) ? `<img src="${safeUrl(movie.cover)}" alt="${esc(movie.title)}" referrerpolicy="no-referrer">` : ''}
             </div>
             <h1 class="detail-title">${esc(movie.title)}</h1>
@@ -4091,6 +4344,12 @@
           case 'category':
             state.category = actionEl.dataset.category;
             navigate('#/home');
+            break;
+          case 'refreshTvboxCategory':
+            aggregateTvboxCategory(state.category, { append: false, force: true });
+            break;
+          case 'loadTvboxCategoryMore':
+            aggregateTvboxCategory(state.category, { append: true });
             break;
           case 'openDetail': {
             const movie = getMovie(id);

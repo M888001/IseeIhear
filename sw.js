@@ -1,4 +1,4 @@
-const CACHE_NAME = 'legal-video-pwa-v18';
+const CACHE_NAME = 'legal-video-pwa-v19';
 const CORE_ASSETS = [
   './',
   './index.html',
