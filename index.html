@@ -331,6 +331,47 @@
     @media (prefers-reduced-motion:reduce){
       *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
     }
+    .tvbox-health-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px;border:1px solid var(--line);border-radius:16px;background:var(--surface-2);margin:12px 0}
+    .tvbox-health-progress{flex:1;min-width:160px;height:8px;border-radius:999px;background:var(--surface);overflow:hidden}
+    .tvbox-health-progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,#6ea8fe,#8b7cff);transition:width .25s}
+    .tvbox-health-meta{font-size:12px;color:var(--muted);white-space:nowrap}
+    .tvbox-toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 12px}
+    .tvbox-toolbar select{height:36px;border-radius:11px;border:1px solid var(--line);background:var(--surface);color:var(--text);padding:0 10px;outline:0}
+    .tvbox-site-meta{display:flex;flex-wrap:wrap;gap:6px 10px;margin:8px 0;font-size:12px;color:var(--muted)}
+    .tvbox-site-meta b{color:var(--text);font-weight:700}
+    .health-badge{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:700;border:1px solid var(--line)}
+    .health-playable{color:#34d399;border-color:rgba(52,211,153,.35);background:rgba(52,211,153,.1)}
+    .health-list_only{color:#f59e0b;border-color:rgba(245,158,11,.35);background:rgba(245,158,11,.1)}
+    .health-empty,.health-unknown{color:var(--muted);background:var(--surface-2)}
+    .health-error{color:#f87171;border-color:rgba(248,113,113,.35);background:rgba(248,113,113,.1)}
+    .health-unsupported{color:#94a3b8;background:var(--surface-2)}
+    .health-checking{color:#6ea8fe;border-color:rgba(110,168,254,.35);background:rgba(110,168,254,.1)}
+    .filter-group{padding:10px 0;border-bottom:1px solid var(--line)}
+    .filter-group:last-child{border-bottom:0}
+    .filter-label{font-size:12px;color:var(--muted);margin-bottom:8px;font-weight:700}
+    .filter-options{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+    .filter-options .chip{flex:none}
+    .aggregate-status{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:12px 14px;border:1px solid var(--line);border-radius:16px;background:var(--surface-2);margin:12px 0}
+    .aggregate-status .progress-track{flex:1;min-width:160px}
+    .source-badge{display:inline-flex;max-width:100%;align-items:center;padding:2px 7px;border-radius:999px;background:rgba(110,168,254,.14);color:#a9c7ff;font-size:10px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .poster-card .source-badge{position:absolute;left:8px;bottom:8px;z-index:2;max-width:calc(100% - 16px)}
+    .poster{position:relative}
+    .tvbox-browse-actions{display:flex;gap:7px;flex:none}
+    .tvbox-filter-panel{margin:0 0 12px;padding:12px 14px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
+    .tvbox-filter-panel summary{cursor:pointer;color:var(--text);font-weight:800;font-size:13px;list-style:none}
+    .tvbox-filter-panel summary::-webkit-details-marker{display:none}
+    .tvbox-filter-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:12px 0}
+    .tvbox-filter-group{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--muted)}
+    .tvbox-filter-group select{height:38px;border-radius:11px;border:1px solid var(--line);background:var(--surface-2);color:var(--text);padding:0 10px;outline:0}
+    .tvbox-aggregate-status{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin:10px 0 14px;padding:11px 13px;border:1px solid var(--line);border-radius:14px;background:var(--surface-2);font-size:13px;color:var(--muted)}
+    .tvbox-aggregate-status .mini-btn{height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--line-strong);background:var(--surface);color:var(--text);font-size:12px;font-weight:700}
+    .spinner{width:15px;height:15px;border:2px solid rgba(110,168,254,.25);border-top-color:#6ea8fe;border-radius:50%;display:inline-block;animation:spin .8s linear infinite}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    @media (max-width:640px){
+      .tvbox-browse-head{gap:7px}
+      .tvbox-browse-actions .btn{padding:0 9px}
+      .tvbox-filter-groups{grid-template-columns:1fr}
+    }
   </style>
 </head>
 <body>
@@ -502,7 +543,7 @@
     'use strict';
 
     const APP_VERSION = 2;
-    const BUILD_ID = '20261220-0003';
+    const BUILD_ID = '20261220-0005';
     const STORAGE_KEYS = {
       meta: 'legal_video_meta_v2',
       favorites: 'legal_video_favorites_v2',
@@ -525,7 +566,10 @@
       hls: true,
       subtitle: true,
       playbackRate: 1,
-      proxyPrefix: ''
+      proxyPrefix: '',
+      tvboxAutoHealth: true,
+      tvboxAutoSearch: true,
+      tvboxAutoAggregate: false
     };
 
     const DEMO_MOVIES = [
@@ -686,7 +730,10 @@
         hls: value.hls !== false,
         subtitle: value.subtitle !== false,
         playbackRate: [0.5, 0.75, 1, 1.25, 1.5, 2].includes(rate) ? rate : 1,
-        proxyPrefix: typeof value.proxyPrefix === 'string' ? value.proxyPrefix.slice(0, 300).trim() : ''
+        proxyPrefix: typeof value.proxyPrefix === 'string' ? value.proxyPrefix.slice(0, 300).trim() : '',
+        tvboxAutoHealth: value.tvboxAutoHealth !== false,
+        tvboxAutoSearch: value.tvboxAutoSearch !== false,
+        tvboxAutoAggregate: value.tvboxAutoAggregate === true
       };
     }
 
@@ -736,9 +783,25 @@
       tvboxKeyword: '',
       tvboxPage: 1,
       tvboxPageCount: 1,
+      tvboxHasMore: false,
       tvboxItems: [],
       tvboxLoading: false,
       tvboxFilter: 'all',
+      tvboxHealthFilter: 'all',
+      tvboxHealthSort: 'health',
+      tvboxHealthRunning: false,
+      tvboxHealthCancel: false,
+      tvboxHealthProgress: tvboxCache.healthSummary && typeof tvboxCache.healthSummary === 'object'
+        ? { total: 0, done: 0, playable: 0, list_ok: 0, list_only: 0, empty: 0, error: 0, unsupported: 0, ...tvboxCache.healthSummary }
+        : { total: 0, done: 0, playable: 0, list_ok: 0, list_only: 0, empty: 0, error: 0, unsupported: 0 },
+      tvboxFilterValues: tvboxCache.filterValues && typeof tvboxCache.filterValues === 'object' ? tvboxCache.filterValues : {},
+      tvboxSearchToken: 0,
+      tvboxSearchRunning: false,
+      tvboxSearchResults: [],
+      tvboxSearchStatus: {},
+      tvboxDetailToken: 0,
+      tvboxAggregateIds: [],
+      tvboxAggregateStatus: null,
       tvboxError: '',
       live: sanitizeLive(Store.read(STORAGE_KEYS.live, [])),
       favorites: sanitizeIdRecords(Store.read(STORAGE_KEYS.favorites, [])),
@@ -770,7 +833,9 @@
       deferredPrompt: null,
       sheetOpen: false,
       modalOpen: false,
-      pendingImportSourceId: null
+      pendingImportSourceId: null,
+      diagnosticContext: null,
+      diagnosticText: ''
     };
 
     let toastTimer;
@@ -994,7 +1059,9 @@
         sites: state.tvboxSites,
         indexes: state.tvboxIndexes,
         localFiles: state.tvboxLocalFiles,
-        activeSiteId: state.tvboxActiveSiteId
+        activeSiteId: state.tvboxActiveSiteId,
+        healthSummary: state.tvboxHealthProgress,
+        filterValues: state.tvboxFilterValues
       });
     }
 
@@ -1022,7 +1089,7 @@
       const type = Number(raw.type);
       const isCsp = /^csp_/i.test(apiRaw) || /\.(?:jar|js)(?:[?#]|$)/i.test(apiRaw);
       const format = type === 0 ? 'xml' : type === 1 ? 'json' : type === 3 ? 'spider' : 'other';
-      const supported = Boolean(api) && !isCsp && type === 1;
+      const supported = Boolean(api) && !isCsp && (type === 0 || type === 1);
       const namespace = String(config.namespace || '');
       const siteKey = String(raw.key || api);
       const existing = state.tvboxSites.find(item => item.id === `${config.id}${namespace ? `:${namespace}` : ''}:${siteKey}`);
@@ -1045,16 +1112,30 @@
         direct: supported,
         unsupportedReason: isCsp
           ? 'Jar/Spider、加密或本地解析器不能在纯网页中执行'
-          : format === 'xml'
-            ? 'XML 接口需要额外 XML 适配，当前仅支持 JSON CMS'
-            : format === 'spider'
-              ? 'Spider 站点需要 Jar、JS 或服务端执行环境'
-              : '当前类型或接口协议不支持纯网页直接读取',
+          : format === 'spider'
+            ? 'Spider 站点需要 Jar、JS 或服务端执行环境'
+            : '当前类型或接口协议不支持纯网页直接读取',
         enabled: existing?.enabled !== false,
         categories: Array.isArray(existing?.categories) ? existing.categories : [],
+        filters: existing?.filters && typeof existing.filters === 'object' ? existing.filters : {},
         status: existing?.status || 'unknown',
         lastError: existing?.lastError || '',
-        lastLoadedAt: existing?.lastLoadedAt || 0
+        lastLoadedAt: existing?.lastLoadedAt || 0,
+        healthStatus: existing?.healthStatus || 'unknown',
+        healthError: existing?.healthError || '',
+        healthErrorKind: existing?.healthErrorKind || '',
+        healthHttpStatus: existing?.healthHttpStatus || 0,
+        healthLatencyMs: Number(existing?.healthLatencyMs) || 0,
+        healthCheckedAt: Number(existing?.healthCheckedAt) || 0,
+        healthListUrl: existing?.healthListUrl || '',
+        healthDetailUrl: existing?.healthDetailUrl || '',
+        healthResponseSample: existing?.healthResponseSample || '',
+        categoryCount: Number(existing?.categoryCount) || 0,
+        movieCount: Number(existing?.movieCount) || 0,
+        detailStatus: existing?.detailStatus || '',
+        playLineCount: Number(existing?.playLineCount) || 0,
+        episodeCount: Number(existing?.episodeCount) || 0,
+        sampleTitle: existing?.sampleTitle || ''
       };
     }
 
@@ -1233,6 +1314,8 @@
         sourceId: site.id,
         tvboxSiteId: site.id,
         tvboxConfigId: site.configId,
+        tvboxSiteName: site.name,
+        tvboxConfigName: site.configName,
         tvboxVodId: vodId,
         title,
         cover: safeUrl(raw.vod_pic || raw.vod_pic_slide || raw.cover || raw.pic || raw.image || raw.thumbnail),
@@ -1260,30 +1343,149 @@
 
     async function loadTvboxCategories(site) {
       try {
-        const payload = await fetchJSON(tvboxApiUrl(site, { ac: 'list' }));
+        const { payload } = await fetchTvboxData(tvboxApiUrl(site, { ac: 'list' }));
         const classes = Array.isArray(payload.class) ? payload.class : Array.isArray(payload.data?.class) ? payload.data.class : [];
         site.categories = classes.map(item => ({
           id: String(item.type_id ?? item.id ?? ''),
           name: String(item.type_name || item.name || '分类').slice(0, 30)
         })).filter(item => item.id);
-      } catch {
+        site.filters = parseTvboxFilters(payload.filters || payload.data?.filters || {});
+        site.categoryCount = site.categories.length;
+      } catch (error) {
         site.categories = [];
+        site.filters = {};
+        site.healthError = error.message || '分类加载失败';
+        site.healthErrorKind = error.name === 'AbortError' ? 'timeout' : (error.httpStatus ? `http_${error.httpStatus}` : 'network');
       }
       persistTvbox();
     }
 
-    async function fetchTvboxList(site, { page = 1, category = '', keyword = '' } = {}) {
-      const params = keyword
-        ? { ac: 'videolist', wd: keyword, pg: page }
-        : { ac: 'videolist', t: category, pg: page };
-      const payload = await fetchJSON(tvboxApiUrl(site, params));
-      const rawList = Array.isArray(payload.list) ? payload.list
-        : Array.isArray(payload.data?.list) ? payload.data.list
-        : Array.isArray(payload.results) ? payload.results
+    function tvboxListPayload(rawPayload) {
+      return Array.isArray(rawPayload.list) ? rawPayload.list
+        : Array.isArray(rawPayload.data?.list) ? rawPayload.data.list
+        : Array.isArray(rawPayload.results) ? rawPayload.results
         : [];
-      const items = rawList.map((raw, index) => normalizeTvboxCard(raw, site, index)).filter(Boolean);
-      const pageCount = Number(payload.pagecount || payload.data?.pagecount || 0);
-      return { items, pageCount };
+    }
+
+    function tvboxPageInfo(payload, rawList, page) {
+      const explicit = Number(payload?.pagecount ?? payload?.data?.pagecount ?? 0);
+      if (explicit > 0) return { pageCount: explicit, hasMore: page < explicit };
+      const total = Number(payload?.total ?? payload?.data?.total ?? 0);
+      const limit = Number(payload?.limit ?? payload?.page_size ?? payload?.pagesize ?? payload?.data?.limit ?? 0);
+      if (total > 0 && limit > 0) {
+        const pageCount = Math.ceil(total / limit);
+        return { pageCount, hasMore: page < pageCount };
+      }
+      // 多数 CMS 每页约 20 条；缺 total/pagecount 时只能做保守推断，下一页为空即停止。
+      return { pageCount: 0, hasMore: rawList.length >= 20 };
+    }
+
+    function tvboxFilterParams(site, category, values = {}) {
+      const params = {};
+      const selected = values && typeof values === 'object' ? values : {};
+      Object.entries(selected).forEach(([key, value]) => {
+        if (key && value !== '' && value !== null && value !== undefined) params[key] = String(value);
+      });
+      if (Object.keys(params).length) params.f = JSON.stringify(params);
+      if (category) params.t = category;
+      return params;
+    }
+
+    async function requestTvboxList(site, { page = 1, category = '', keyword = '', filterValues = {} } = {}) {
+      const baseParams = {
+        pg: page,
+        ...tvboxFilterParams(site, category, filterValues)
+      };
+      const primaryAc = keyword ? 'detail' : 'videolist';
+      const primaryParams = {
+        ...baseParams,
+        ac: primaryAc,
+        ...(keyword ? { wd: keyword } : {})
+      };
+      let primaryError = null;
+      try {
+        const result = await fetchTvboxData(tvboxApiUrl(site, primaryParams));
+        const rawList = tvboxListPayload(result.payload);
+        if (!rawList.length && !keyword) {
+          const fallback = await fetchTvboxData(tvboxApiUrl(site, { ...baseParams, ac: 'detail' }));
+          const fallbackList = tvboxListPayload(fallback.payload);
+          if (fallbackList.length) {
+            const pageInfo = tvboxPageInfo(fallback.payload, fallbackList, page);
+            return { payload: fallback.payload, rawList: fallbackList, ...pageInfo, format: fallback.format, requestUrl: fallback.url, elapsedMs: fallback.elapsedMs };
+          }
+        }
+        const pageInfo = tvboxPageInfo(result.payload, rawList, page);
+        return {
+          payload: result.payload,
+          rawList,
+          ...pageInfo,
+          format: result.format,
+          requestUrl: result.url,
+          elapsedMs: result.elapsedMs
+        };
+      } catch (error) {
+        primaryError = error;
+        if (keyword) {
+          const fallback = await fetchTvboxData(tvboxApiUrl(site, { ...baseParams, ac: 'videolist', wd: keyword }));
+          const fallbackList = tvboxListPayload(fallback.payload);
+          const pageInfo = tvboxPageInfo(fallback.payload, fallbackList, page);
+          return {
+            payload: fallback.payload,
+            rawList: fallbackList,
+            ...pageInfo,
+            format: fallback.format,
+            requestUrl: fallback.url,
+            elapsedMs: fallback.elapsedMs,
+            primaryError
+          };
+        }
+        try {
+          const fallback = await fetchTvboxData(tvboxApiUrl(site, { ...baseParams, ac: 'detail' }));
+          const fallbackList = tvboxListPayload(fallback.payload);
+          if (fallbackList.length) {
+            const pageInfo = tvboxPageInfo(fallback.payload, fallbackList, page);
+            return {
+              payload: fallback.payload,
+              rawList: fallbackList,
+              ...pageInfo,
+              format: fallback.format,
+              requestUrl: fallback.url,
+              elapsedMs: fallback.elapsedMs,
+              primaryError
+            };
+          }
+        } catch (fallbackError) {
+          error.primaryError = fallbackError;
+        }
+        throw error;
+      }
+    }
+
+    function normalizeTvboxDetail(raw, site) {
+      const card = normalizeTvboxCard(raw, site, 0);
+      const detail = normalizeItem(raw, { id: site.id });
+      return {
+        ...card,
+        ...(detail || {}),
+        id: card.id,
+        tvboxSiteId: site.id,
+        tvboxConfigId: site.configId,
+        tvboxVodId: card.tvboxVodId,
+        lines: detail?.lines?.length ? detail.lines : card.lines
+      };
+    }
+
+    async function fetchTvboxList(site, { page = 1, category = '', keyword = '', filterValues = {} } = {}) {
+      const result = await requestTvboxList(site, { page, category, keyword, filterValues });
+      const items = result.rawList.map((raw, index) => normalizeTvboxCard(raw, site, index)).filter(Boolean);
+      return {
+        items,
+        pageCount: result.pageCount,
+        hasMore: result.hasMore,
+        format: result.format,
+        requestUrl: result.requestUrl,
+        elapsedMs: result.elapsedMs
+      };
     }
 
     async function loadTvboxBrowse(append = false) {
@@ -1298,23 +1500,35 @@
       state.tvboxError = '';
       const nextPage = append ? state.tvboxPage + 1 : 1;
       try {
+        const filterValues = state.tvboxFilterValues[site.id]?.[state.tvboxCategory] || {};
         const result = await fetchTvboxList(site, {
           page: nextPage,
           category: state.tvboxCategory,
-          keyword: state.tvboxKeyword
+          keyword: state.tvboxKeyword,
+          filterValues
         });
         if (!append) {
           state.tvboxItems = result.items;
           state.tvboxPage = 1;
+          state.tvboxHasMore = result.hasMore;
+        } else if (!result.items.length) {
+          // 缺 pagecount 时的保守推断可能多请求一次；空页直接停止，避免无限翻页。
+          state.tvboxHasMore = false;
         } else {
           state.tvboxItems = [...state.tvboxItems, ...result.items];
           state.tvboxPage = nextPage;
+          state.tvboxHasMore = result.hasMore;
         }
         state.tvboxPageCount = result.pageCount;
         upsertMovies(result.items);
         site.status = 'ok';
         site.lastError = '';
         site.lastLoadedAt = Date.now();
+        site.movieCount = result.items.length;
+        site.healthLatencyMs = result.elapsedMs || site.healthLatencyMs;
+        site.healthListUrl = result.requestUrl || site.healthListUrl;
+        if (!['playable', 'list_only'].includes(site.healthStatus)) site.healthStatus = result.items.length ? 'list_ok' : 'empty';
+        if (result.items.length) site.sampleTitle = result.items[0]?.title || '';
         if (!site.categories.length && !state.tvboxKeyword) await loadTvboxCategories(site);
         Store.write(STORAGE_KEYS.sources, state.sources);
         persistTvbox();
@@ -1322,6 +1536,13 @@
         state.tvboxError = describeSourceError(error, site.api);
         site.status = 'error';
         site.lastError = state.tvboxError;
+        site.healthStatus = 'error';
+        site.healthError = state.tvboxError;
+        site.healthErrorKind = error.name === 'AbortError' ? 'timeout' : (error.httpStatus ? `http_${error.httpStatus}` : 'network');
+        site.healthHttpStatus = error.httpStatus || 0;
+        site.healthResponseSample = error.responseText || '';
+        site.healthListUrl = error.requestUrl || tvboxApiUrl(site, { ac: 'videolist' });
+        site.healthCheckedAt = Date.now();
         persistTvbox();
       } finally {
         state.tvboxLoading = false;
@@ -1341,8 +1562,10 @@
       state.tvboxCategory = '';
       state.tvboxKeyword = '';
       state.tvboxPage = 1;
+      state.tvboxHasMore = false;
       state.tvboxItems = [];
       state.tvboxError = '';
+      if (!state.tvboxFilterValues[site.id]) state.tvboxFilterValues[site.id] = {};
       persistTvbox();
       navigate('#/tvbox');
       await loadTvboxBrowse(false);
@@ -1359,27 +1582,495 @@
       navigate('#/detail/' + encodeURIComponent(id));
       state.current = card;
       renderDetail();
+      const detailToken = ++state.tvboxDetailToken;
+      const detailUrl = tvboxApiUrl(site, { ac: 'detail', ids: card.tvboxVodId || card.id });
       try {
-        const payload = await fetchJSON(tvboxApiUrl(site, { ac: 'detail', ids: card.tvboxVodId || card.id }));
-        const raw = Array.isArray(payload.list) ? payload.list[0] : payload.data?.list?.[0] || null;
+        const result = await fetchTvboxData(detailUrl);
+        if (detailToken !== state.tvboxDetailToken) return;
+        const raw = tvboxListPayload(result.payload)[0] || result.payload.data?.list?.[0] || null;
         if (raw) {
-          const detail = normalizeItem(raw, { id: site.id });
-          const merged = {
-            ...card,
-            ...(detail || {}),
-            id: card.id,
-            sourceId: site.id,
-            tvboxSiteId: site.id,
-            tvboxConfigId: site.configId,
-            tvboxVodId: card.tvboxVodId
-          };
+          const merged = normalizeTvboxDetail(raw, site);
           upsertMovies([merged]);
           state.current = merged;
+          site.detailStatus = merged.lines.length ? 'ok' : 'no_play_line';
+          site.playLineCount = merged.lines.length;
+          site.episodeCount = merged.lines.reduce((sum, line) => sum + (Array.isArray(line.episodes) ? line.episodes.length : 0), 0);
+          site.healthDetailUrl = result.url;
+          site.healthResponseSample = String(raw.vod_play_url || raw.vod_content || '').slice(0, 500);
+          if (merged.lines.length) {
+            site.healthStatus = 'playable';
+            site.healthError = '';
+            site.healthErrorKind = '';
+          } else if (site.healthStatus !== 'error') {
+            site.healthStatus = 'list_only';
+            site.healthError = '详情已返回，但未解析到可播放集数';
+          }
+          site.healthCheckedAt = Date.now();
+          persistTvbox();
           renderDetail();
+        } else {
+          site.detailStatus = 'empty';
+          site.healthError = '详情接口返回空列表';
+          site.healthErrorKind = 'empty_detail';
+          persistTvbox();
         }
       } catch (error) {
-        toast('详情加载失败，已保留列表信息', 'error');
+        if (detailToken !== state.tvboxDetailToken) return;
+        site.detailStatus = 'error';
+        site.healthError = error.message || '详情加载失败';
+        site.healthErrorKind = error.name === 'AbortError' ? 'timeout' : (error.httpStatus ? `http_${error.httpStatus}` : 'network');
+        site.healthHttpStatus = error.httpStatus || 0;
+        site.healthResponseSample = error.responseText || '';
+        site.healthDetailUrl = error.requestUrl || detailUrl;
+        site.healthCheckedAt = Date.now();
+        if (site.healthStatus !== 'error') site.healthStatus = 'list_only';
+        persistTvbox();
+        toast('详情加载失败，已保留列表信息；可在站点诊断中查看原因', 'error');
       }
+    }
+
+    const TVBOX_HEALTH_LABELS = {
+      playable: '可播放',
+      list_ok: '可列表',
+      list_only: '仅列表',
+      empty: '空结果',
+      error: '失败',
+      unsupported: '不支持',
+      unknown: '待检测',
+      checking: '检测中'
+    };
+
+    function tvboxHealthLabel(status) {
+      return TVBOX_HEALTH_LABELS[status] || status || '待检测';
+    }
+
+    function tvboxHealthBadge(status) {
+      const safe = ['playable', 'list_ok', 'list_only', 'empty', 'error', 'unsupported', 'unknown', 'checking'].includes(status) ? status : 'unknown';
+      return `<span class="health-badge health-${safe}">${tvboxHealthLabel(safe)}</span>`;
+    }
+
+    function classifyFetchError(error) {
+      if (error?.name === 'AbortError') return 'timeout';
+      if (error?.httpStatus) return `http_${error.httpStatus}`;
+      const message = String(error?.message || '');
+      if (/CORS|跨域|Failed to fetch|NetworkError|网络请求失败/i.test(message)) return 'cors_or_network';
+      if (/不是 JSON|不是 JSON 或 XML|XML 解析失败/.test(message)) return 'non_json';
+      return 'network';
+    }
+
+    async function checkTvboxSite(site, { deep = true } = {}) {
+      if (!site.supported) {
+        site.healthStatus = 'unsupported';
+        site.healthError = site.unsupportedReason || '该站点类型不支持纯网页执行';
+        site.healthErrorKind = 'unsupported';
+        site.healthCheckedAt = Date.now();
+        return 'unsupported';
+      }
+      const started = performance.now();
+      try {
+        const listResult = await requestTvboxList(site, { page: 1, category: '', keyword: '' });
+        const items = listResult.rawList.map((raw, index) => normalizeTvboxCard(raw, site, index)).filter(Boolean);
+        site.movieCount = items.length;
+        site.healthLatencyMs = Math.round(performance.now() - started);
+        site.healthListUrl = listResult.requestUrl;
+        site.healthResponseSample = String(listResult.rawList[0] ? JSON.stringify(listResult.rawList[0]).slice(0, 500) : '').slice(0, 500);
+        site.status = 'ok';
+        site.lastError = '';
+        site.lastLoadedAt = Date.now();
+
+        try {
+          const categoryResult = await fetchTvboxData(tvboxApiUrl(site, { ac: 'list' }));
+          site.categories = (Array.isArray(categoryResult.payload.class) ? categoryResult.payload.class : []).map(item => ({
+            id: String(item.type_id ?? item.id ?? ''),
+            name: String(item.type_name || item.name || '分类').slice(0, 30)
+          })).filter(item => item.id);
+          site.filters = parseTvboxFilters(categoryResult.payload.filters || categoryResult.payload.data?.filters || {});
+          site.categoryCount = site.categories.length;
+        } catch {
+          site.categoryCount = 0;
+        }
+
+        if (!items.length) {
+          site.healthStatus = 'empty';
+          site.healthError = '接口返回成功，但第一页没有影片';
+          site.healthErrorKind = 'empty';
+          site.detailStatus = '';
+          site.playLineCount = 0;
+          site.episodeCount = 0;
+          site.healthCheckedAt = Date.now();
+          return 'empty';
+        }
+
+        site.sampleTitle = items[0].title || '';
+        if (!deep) {
+          site.healthStatus = 'list_ok';
+          site.healthError = '';
+          site.healthErrorKind = '';
+          site.healthCheckedAt = Date.now();
+          return 'list_ok';
+        }
+
+        const first = listResult.rawList[0];
+        const detailId = first?.vod_id ?? first?.id ?? items[0].tvboxVodId;
+        const detailUrl = tvboxApiUrl(site, { ac: 'detail', ids: detailId });
+        try {
+          const detailResult = await fetchTvboxData(detailUrl);
+          const raw = tvboxListPayload(detailResult.payload)[0] || detailResult.payload.data?.list?.[0] || null;
+          if (!raw) {
+            site.healthStatus = 'list_only';
+            site.detailStatus = 'empty';
+            site.healthError = '列表可访问，但详情接口没有返回影片';
+            site.healthErrorKind = 'empty_detail';
+            site.healthDetailUrl = detailResult.url;
+            site.playLineCount = 0;
+            site.episodeCount = 0;
+            site.healthCheckedAt = Date.now();
+            return 'list_only';
+          }
+          const detail = normalizeTvboxDetail(raw, site);
+          site.playLineCount = detail.lines.length;
+          site.episodeCount = detail.lines.reduce((sum, line) => sum + (Array.isArray(line.episodes) ? line.episodes.length : 0), 0);
+          site.detailStatus = detail.lines.length ? 'ok' : 'no_play_line';
+          site.healthDetailUrl = detailResult.url;
+          site.healthResponseSample = String(raw.vod_play_url || raw.vod_content || '').slice(0, 500);
+          if (detail.lines.length) {
+            site.healthStatus = 'playable';
+            site.healthError = '';
+            site.healthErrorKind = '';
+          } else {
+            site.healthStatus = 'list_only';
+            site.healthError = '详情已返回，但未解析到播放地址';
+            site.healthErrorKind = 'no_play_line';
+          }
+          site.healthCheckedAt = Date.now();
+          return site.healthStatus;
+        } catch (detailError) {
+          site.detailStatus = 'error';
+          site.healthStatus = 'list_only';
+          site.healthError = `列表正常，详情失败：${detailError.message || '未知错误'}`;
+          site.healthErrorKind = `detail_${classifyFetchError(detailError)}`;
+          site.healthHttpStatus = detailError.httpStatus || 0;
+          site.healthDetailUrl = detailError.requestUrl || detailUrl;
+          site.healthResponseSample = detailError.responseText || '';
+          site.healthCheckedAt = Date.now();
+          return 'list_only';
+        }
+      } catch (error) {
+        site.healthStatus = 'error';
+        site.status = 'error';
+        site.lastError = error.message || '请求失败';
+        site.healthError = site.lastError;
+        site.healthErrorKind = classifyFetchError(error);
+        site.healthHttpStatus = error.httpStatus || 0;
+        site.healthLatencyMs = error.elapsedMs || Math.round(performance.now() - started);
+        site.healthListUrl = error.requestUrl || tvboxApiUrl(site, { ac: 'videolist' });
+        site.healthResponseSample = error.responseText || '';
+        site.healthCheckedAt = Date.now();
+        return 'error';
+      }
+    }
+
+    function nextTick() {
+      return new Promise(resolve => setTimeout(resolve, 0));
+    }
+
+    function scheduleTvboxRender() {
+      clearTimeout(scheduleTvboxRender.timer);
+      scheduleTvboxRender.timer = setTimeout(() => {
+        if (state.tvboxView === 'home' || state.tvboxView === 'browse') renderTvbox();
+      }, 180);
+    }
+
+    async function runTvboxHealthCheck({ limit = 0, deep = true, auto = false } = {}) {
+      if (state.tvboxHealthRunning) return;
+      const targets = state.tvboxSites.filter(site => {
+        if (site.enabled === false) return false;
+        if (limit > 0) return true;
+        return true;
+      });
+      const limited = limit > 0 ? targets.slice(0, limit) : targets;
+      if (!limited.length) {
+        if (!auto) toast('没有可检测的 TVBox 站点', 'error');
+        return;
+      }
+      state.tvboxHealthRunning = true;
+      state.tvboxHealthCancel = false;
+      state.tvboxHealthProgress = { total: limited.length, done: 0, playable: 0, list_ok: 0, list_only: 0, empty: 0, error: 0, unsupported: 0 };
+      renderTvbox();
+      const queue = [...limited];
+      const workers = Array.from({ length: Math.min(5, limited.length) }, async () => {
+        while (queue.length && !state.tvboxHealthCancel) {
+          const site = queue.shift();
+          const result = await checkTvboxSite(site, { deep });
+          if (result && state.tvboxHealthProgress[result] !== undefined) state.tvboxHealthProgress[result] += 1;
+          state.tvboxHealthProgress.done += 1;
+          persistTvbox();
+          scheduleTvboxRender();
+          await nextTick();
+        }
+      });
+      await Promise.all(workers);
+      state.tvboxHealthRunning = false;
+      if (state.tvboxHealthCancel) toast('已停止预检，已完成的结果已保存', 'success');
+      else {
+        const p = state.tvboxHealthProgress;
+        toast(`预检完成：可播放 ${p.playable}，仅列表 ${p.list_only + p.list_ok}，空结果 ${p.empty}，失败 ${p.error}，不支持 ${p.unsupported}`, 'success');
+      }
+      persistTvbox();
+      renderTvbox();
+      if (state.settings.tvboxAutoAggregate && !state.tvboxAggregateIds.length && !state.tvboxAggregateStatus?.running) {
+        await aggregateTvboxHome(3);
+      }
+    }
+
+    let tvboxAutoHealthTimer = null;
+    let tvboxAutoAggregateTimer = null;
+    function maybeAutoTvboxHealth() {
+      if (state.settings.tvboxAutoAggregate && !state.tvboxAggregateIds.length && !state.tvboxAggregateStatus?.running) {
+        const hasHealthy = state.tvboxSites.some(site => site.enabled !== false && site.supported && ['playable', 'list_ok', 'list_only'].includes(site.healthStatus));
+        if (hasHealthy && !tvboxAutoAggregateTimer) {
+          tvboxAutoAggregateTimer = setTimeout(() => {
+            tvboxAutoAggregateTimer = null;
+            if (!state.tvboxAggregateStatus?.running) aggregateTvboxHome(3);
+          }, 1800);
+        }
+      }
+      if (!state.settings.tvboxAutoHealth || state.tvboxHealthRunning) return;
+      const stale = state.tvboxSites.some(site => site.supported && site.enabled !== false && (
+        !site.healthCheckedAt || Date.now() - site.healthCheckedAt > 24 * 60 * 60 * 1000
+      ));
+      if (!stale || tvboxAutoHealthTimer) return;
+      tvboxAutoHealthTimer = setTimeout(() => {
+        tvboxAutoHealthTimer = null;
+        if (!state.tvboxHealthRunning) runTvboxHealthCheck({ limit: 12, deep: true, auto: true });
+      }, 1200);
+    }
+
+    function filterTvboxSites() {
+      const keyword = (state.tvboxKeyword || '').trim().toLowerCase();
+      const healthFilter = state.tvboxHealthFilter || 'all';
+      let list = state.tvboxSites.filter(site => {
+        if (state.tvboxFilter === 'supported' && !site.supported) return false;
+        if (state.tvboxFilter === 'unsupported' && site.supported) return false;
+        if (healthFilter !== 'all') {
+          if (healthFilter === 'list') {
+            if (!['list_ok', 'list_only'].includes(site.healthStatus)) return false;
+          } else if (healthFilter === 'unknown') {
+            if (!['unknown', 'checking', ''].includes(site.healthStatus)) return false;
+          } else if (site.healthStatus !== healthFilter) return false;
+        }
+        if (keyword && !`${site.name} ${site.configName} ${site.childName} ${site.api}`.toLowerCase().includes(keyword)) return false;
+        return true;
+      });
+      const rank = { playable: 0, list_ok: 1, list_only: 2, empty: 3, error: 4, unsupported: 5, unknown: 6 };
+      const sort = state.tvboxHealthSort || 'health';
+      list.sort((a, b) => {
+        if (sort === 'name') return String(a.name).localeCompare(String(b.name), 'zh-CN');
+        if (sort === 'latency') return (a.healthLatencyMs || 99999) - (b.healthLatencyMs || 99999);
+        if (sort === 'count') return (b.movieCount || 0) - (a.movieCount || 0);
+        return (rank[a.healthStatus] ?? 9) - (rank[b.healthStatus] ?? 9) || (a.healthLatencyMs || 99999) - (b.healthLatencyMs || 99999);
+      });
+      return list;
+    }
+
+    function tvboxSearchCandidates() {
+      return state.tvboxSites.filter(site => {
+        if (site.enabled === false || !site.supported || site.searchable === false) return false;
+        if (['error', 'unsupported'].includes(site.healthStatus)) return false;
+        return true;
+      }).slice(0, 20);
+    }
+
+    async function aggregateTvboxSearch(keyword) {
+      const q = String(keyword || '').trim();
+      const token = ++state.tvboxSearchToken;
+      state.tvboxSearchRunning = Boolean(q);
+      state.tvboxSearchResults = [];
+      state.tvboxSearchStatus = {};
+      if (!q) {
+        renderSearch();
+        return;
+      }
+      const sites = tvboxSearchCandidates();
+      if (!sites.length) {
+        state.tvboxSearchRunning = false;
+        renderSearch();
+        return;
+      }
+      const queue = [...sites];
+      const workers = Array.from({ length: Math.min(5, sites.length) }, async () => {
+        while (queue.length && token === state.tvboxSearchToken) {
+          const site = queue.shift();
+          try {
+            const result = await requestTvboxList(site, { page: 1, keyword: q });
+            if (token !== state.tvboxSearchToken) return;
+            const items = result.rawList.map((raw, index) => normalizeTvboxCard(raw, site, index)).filter(Boolean);
+            upsertMovies(items);
+            state.tvboxSearchResults.push(...items);
+            state.tvboxSearchStatus[site.id] = { status: 'ok', count: items.length };
+          } catch (error) {
+            if (token !== state.tvboxSearchToken) return;
+            state.tvboxSearchStatus[site.id] = { status: 'error', message: error.message || '搜索失败' };
+          }
+          scheduleSearchRender();
+        }
+      });
+      await Promise.all(workers);
+      if (token !== state.tvboxSearchToken) return;
+      state.tvboxSearchRunning = false;
+      if (parseHash().page === 'search') renderSearch();
+    }
+
+    function scheduleTvboxSearch(keyword) {
+      clearTimeout(scheduleTvboxSearch.timer);
+      if (!String(keyword || '').trim()) {
+        cancelTvboxSearch();
+        return;
+      }
+      if (state.settings.tvboxAutoSearch === false) return;
+      scheduleTvboxSearch.timer = setTimeout(() => aggregateTvboxSearch(keyword), 450);
+    }
+
+    function cancelTvboxSearch() {
+      clearTimeout(scheduleTvboxSearch.timer);
+      state.tvboxSearchToken += 1;
+      state.tvboxSearchRunning = false;
+      state.tvboxSearchResults = [];
+      state.tvboxSearchStatus = {};
+    }
+
+    function scheduleSearchRender() {
+      clearTimeout(scheduleSearchRender.timer);
+      scheduleSearchRender.timer = setTimeout(() => {
+        if (state.route === 'search') renderSearch();
+      }, 200);
+    }
+
+    let tvboxHomeAggregateToken = 0;
+    async function aggregateTvboxHome(limit = 3) {
+      if (state.tvboxAggregateStatus?.running) return;
+      const token = ++tvboxHomeAggregateToken;
+      const preferred = state.tvboxSites
+        .filter(site => site.enabled !== false && site.supported && ['playable', 'list_ok', 'list_only'].includes(site.healthStatus))
+        .sort((a, b) => {
+          const rank = { playable: 0, list_ok: 1, list_only: 2 };
+          return (rank[a.healthStatus] ?? 9) - (rank[b.healthStatus] ?? 9) || (a.healthLatencyMs || 99999) - (b.healthLatencyMs || 99999);
+        })
+        .slice(0, limit);
+      if (!preferred.length) {
+        toast('请先运行站点预检，再聚合首页', 'error');
+        return;
+      }
+      state.tvboxAggregateStatus = { running: true, total: preferred.length, done: 0, success: 0, failed: 0, message: '聚合中…' };
+      refreshTvboxAggregateView();
+      const ids = [];
+      await Promise.all(preferred.map(async site => {
+        try {
+          const result = await requestTvboxList(site, { page: 1 });
+          if (token !== tvboxHomeAggregateToken) return;
+          const items = result.rawList.map((raw, index) => normalizeTvboxCard(raw, site, index)).filter(Boolean);
+          upsertMovies(items);
+          ids.push(...items.map(item => item.id));
+          state.tvboxAggregateStatus.success += 1;
+        } catch {
+          if (token !== tvboxHomeAggregateToken) return;
+          state.tvboxAggregateStatus.failed += 1;
+        } finally {
+          if (token === tvboxHomeAggregateToken) {
+            state.tvboxAggregateStatus.done += 1;
+            state.tvboxAggregateStatus.message = `聚合中：${state.tvboxAggregateStatus.done}/${state.tvboxAggregateStatus.total}`;
+            refreshTvboxAggregateView();
+          }
+        }
+      }));
+      if (token !== tvboxHomeAggregateToken) return;
+      state.tvboxAggregateIds = [...new Set(ids)].slice(0, 60);
+      state.tvboxAggregateStatus.running = false;
+      state.tvboxAggregateStatus.message = `聚合完成：${state.tvboxAggregateStatus.success} 个成功，${state.tvboxAggregateStatus.failed} 个失败`;
+      refreshTvboxAggregateView();
+      toast(state.tvboxAggregateStatus.message);
+    }
+
+    function refreshTvboxAggregateView() {
+      const page = parseHash().page;
+      if (page === 'tvbox') renderTvbox();
+      else if (page === 'home') renderHome();
+    }
+
+    function buildTvboxDiagnostic(site) {
+      const lines = [
+        `TVBox 站点诊断：${site.name}`,
+        `配置：${site.configName}${site.childName ? ` / ${site.childName}` : ''}`,
+        `站点 ID：${site.id}`,
+        `接口：${site.api}`,
+        `格式：${site.format}；类型：${site.type ?? '未知'}；支持：${site.supported ? '是' : '否'}`,
+        `启用：${site.enabled === false ? '否' : '是'}`,
+        `健康状态：${tvboxHealthLabel(site.healthStatus)}`,
+        `最近检测：${site.healthCheckedAt ? new Date(site.healthCheckedAt).toLocaleString() : '未检测'}`,
+        `耗时：${site.healthLatencyMs ? `${site.healthLatencyMs} ms` : '未知'}`,
+        `分类数：${site.categoryCount || site.categories.length || 0}`,
+        `首页影片数：${site.movieCount || 0}`,
+        `详情状态：${site.detailStatus || '未检测'}`,
+        `线路数：${site.playLineCount || 0}；集数：${site.episodeCount || 0}`,
+        `样例影片：${site.sampleTitle || ''}`,
+        `错误：${site.healthError || site.lastError || '无'}`,
+        `错误类别：${site.healthErrorKind || '无'}`,
+        `HTTP：${site.healthHttpStatus || '无'}`,
+        `列表请求：${site.healthListUrl || ''}`,
+        `详情请求：${site.healthDetailUrl || ''}`,
+        `响应片段：${site.healthResponseSample ? String(site.healthResponseSample).replace(/\s+/g, ' ').slice(0, 800) : ''}`
+      ];
+      return lines.join('\n');
+    }
+
+    function showDiagnosticModal(text, title = '数据源诊断') {
+      state.diagnosticText = String(text || '');
+      $('#diagnoseTitle').textContent = title;
+      $('#diagnoseText').textContent = state.diagnosticText;
+      openModal('diagnoseModal');
+    }
+
+    function diagnoseTvboxSite(siteId) {
+      const site = state.tvboxSites.find(item => item.id === siteId);
+      if (!site) return;
+      state.diagnosticContext = { type: 'tvbox', id: siteId };
+      showDiagnosticModal(buildTvboxDiagnostic(site), `${site.name} · 站点诊断`);
+    }
+
+    function exportTvboxHealth() {
+      const data = {
+        exportedAt: new Date().toISOString(),
+        buildId: BUILD_ID,
+        summary: state.tvboxHealthProgress,
+        sites: state.tvboxSites.map(site => ({
+          id: site.id,
+          name: site.name,
+          configName: site.configName,
+          childName: site.childName,
+          api: site.api,
+          format: site.format,
+          type: site.type,
+          supported: site.supported,
+          enabled: site.enabled !== false,
+          healthStatus: site.healthStatus,
+          healthError: site.healthError,
+          healthErrorKind: site.healthErrorKind,
+          healthHttpStatus: site.healthHttpStatus,
+          healthLatencyMs: site.healthLatencyMs,
+          healthCheckedAt: site.healthCheckedAt,
+          categoryCount: site.categoryCount,
+          movieCount: site.movieCount,
+          detailStatus: site.detailStatus,
+          playLineCount: site.playLineCount,
+          episodeCount: site.episodeCount,
+          sampleTitle: site.sampleTitle,
+          healthListUrl: site.healthListUrl,
+          healthDetailUrl: site.healthDetailUrl,
+          healthResponseSample: site.healthResponseSample,
+          categories: site.categories
+        }))
+      };
+      downloadJson(data, `tvbox-health-${new Date().toISOString().slice(0, 10)}.json`);
     }
 
     function renderTvbox() {
@@ -1395,18 +2086,29 @@
 
     function renderTvboxHome() {
       const configs = state.sources.filter(source => source.type === 'tvbox-config');
-      const keyword = (state.tvboxKeyword || '').trim().toLowerCase();
-      const allSites = state.tvboxSites.filter(site => {
-        if (state.tvboxFilter === 'supported' && !site.supported) return false;
-        if (state.tvboxFilter === 'unsupported' && site.supported) return false;
-        if (!keyword) return true;
-        return [site.name, site.api, site.configName, site.key].join(' ').toLowerCase().includes(keyword);
-      });
+      const allSites = filterTvboxSites();
+      const aggregateMovies = (state.tvboxAggregateIds || []).map(id => getMovie(id)).filter(Boolean);
       const counts = {
         all: state.tvboxSites.length,
         supported: state.tvboxSites.filter(site => site.supported).length,
-        unsupported: state.tvboxSites.filter(site => !site.supported).length
+        unsupported: state.tvboxSites.filter(site => !site.supported).length,
+        playable: state.tvboxSites.filter(site => site.healthStatus === 'playable').length,
+        list: state.tvboxSites.filter(site => ['list_ok', 'list_only'].includes(site.healthStatus)).length,
+        empty: state.tvboxSites.filter(site => site.healthStatus === 'empty').length,
+        error: state.tvboxSites.filter(site => site.healthStatus === 'error').length,
+        unknown: state.tvboxSites.filter(site => ['unknown', 'checking', ''].includes(site.healthStatus)).length
       };
+      const progress = state.tvboxHealthProgress;
+      const progressPct = progress.total ? Math.round((progress.done / progress.total) * 100) : 0;
+      const healthFilters = [
+        ['all', `全部 ${counts.all}`],
+        ['playable', `可播放 ${counts.playable}`],
+        ['list', `仅列表 ${counts.list}`],
+        ['empty', `空结果 ${counts.empty}`],
+        ['error', `失败 ${counts.error}`],
+        ['unknown', `待检测 ${counts.unknown}`],
+        ['unsupported', `不支持 ${state.tvboxSites.filter(site => site.healthStatus === 'unsupported').length}`]
+      ];
       return `
         <div class="section-head"><h2 class="section-title">TVBox 站点</h2><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><button class="btn btn-secondary btn-sm" type="button" data-action="importFile">导入本地 JSON</button><button class="section-more" data-action="openSourceSheet">仓库管理</button></div></div>
         <form class="tvbox-search" id="tvboxSiteSearchForm">
@@ -1414,14 +2116,47 @@
           <input id="tvboxSiteSearch" type="search" placeholder="搜索站点名称或接口地址" value="${esc(state.tvboxKeyword)}" />
           <button class="btn btn-primary btn-sm" type="submit">搜索</button>
         </form>
+        <div class="tvbox-toolbar">
+          ${state.tvboxHealthRunning
+            ? `<button class="btn btn-secondary btn-sm" data-action="stopTvboxHealth">停止预检</button>`
+            : `<button class="btn btn-primary btn-sm" data-action="runTvboxHealth">批量预检</button>`}
+          <button class="btn btn-secondary btn-sm" data-action="aggregateTvboxHome">聚合前 3 个健康源</button>
+          <span class="muted small" data-aggregate-status>${esc(state.tvboxAggregateStatus?.message || '')}</span>
+          <button class="btn btn-secondary btn-sm" data-action="exportTvboxHealth">导出诊断</button>
+          <select id="tvboxHealthSort" aria-label="排序方式">
+            <option value="health" ${state.tvboxHealthSort === 'health' ? 'selected' : ''}>按健康度</option>
+            <option value="latency" ${state.tvboxHealthSort === 'latency' ? 'selected' : ''}>按响应速度</option>
+            <option value="count" ${state.tvboxHealthSort === 'count' ? 'selected' : ''}>按影片数量</option>
+            <option value="name" ${state.tvboxHealthSort === 'name' ? 'selected' : ''}>按名称</option>
+          </select>
+        </div>
+        ${state.tvboxHealthRunning || progress.done ? `
+          <div class="tvbox-health-bar">
+            <strong>${state.tvboxHealthRunning ? '正在批量预检' : '最近预检完成'}</strong>
+            <div class="tvbox-health-progress"><i style="width:${progressPct}%"></i></div>
+            <span class="tvbox-health-meta">${progress.done}/${progress.total} · 可播放 ${progress.playable} · 仅列表 ${progress.list_ok + progress.list_only} · 空 ${progress.empty} · 失败 ${progress.error} · 不支持 ${progress.unsupported}</span>
+          </div>
+        ` : ''}
+        ${aggregateMovies.length ? `
+          <section class="tvbox-aggregate-section">
+            <div class="section-head"><h2 class="section-title">聚合首页</h2><span class="muted small">${aggregateMovies.length} 条来自健康源</span></div>
+            <div class="grid">${aggregateMovies.slice(0, 24).map(movie => posterCard(movie)).join('')}</div>
+          </section>
+        ` : ''}
         <div class="tvbox-filter">
           ${[['all','全部'],['supported','可网页适配'],['unsupported','不支持纯网页']].map(([key,label]) => `
             <button class="chip ${state.tvboxFilter === key ? 'active' : ''}" data-action="tvboxFilter" data-filter="${key}">${label} ${counts[key]}</button>
           `).join('')}
         </div>
+        <div class="tvbox-filter">
+          ${healthFilters.map(([key,label]) => `
+            <button class="chip ${state.tvboxHealthFilter === key ? 'active' : ''}" data-action="tvboxHealthFilter" data-filter="${key}">${label}</button>
+          `).join('')}
+        </div>
         ${configs.length ? configs.map(config => {
           const configSites = state.tvboxSites.filter(site => site.configId === config.id);
           const okCount = configSites.filter(site => site.supported).length;
+          const playableCount = configSites.filter(site => site.healthStatus === 'playable').length;
           const indexes = state.tvboxIndexes.filter(index => index.configId === config.id);
           const indexOk = indexes.filter(index => ['ok', 'partial'].includes(index.status)).length;
           const indexFail = indexes.filter(index => index.status === 'error').length;
@@ -1445,10 +2180,13 @@
                 <div style="min-width:0">
                   <div class="tvbox-config-name">${esc(config.name)}</div>
                   <div class="tvbox-config-meta">${esc(config.url)}</div>
-                  <div class="tvbox-config-meta">已解析 ${configSites.length} 个站点，其中 ${okCount} 个可尝试网页适配${indexes.length ? `；索引子配置 ${indexOk}/${indexes.length} 可用` : ''}</div>
+                  <div class="tvbox-config-meta">已解析 ${configSites.length} 个站点，其中 ${okCount} 个可尝试网页适配，${playableCount} 个已验证可播放${indexes.length ? `；索引子配置 ${indexOk}/${indexes.length} 可用` : ''}</div>
                   ${indexDetails}
                 </div>
-                <button class="btn btn-secondary btn-sm" data-action="refreshTvboxConfig" data-id="${esc(config.id)}">刷新</button>
+                <div class="tvbox-config-actions">
+                  <button class="btn btn-secondary btn-sm" data-action="diagnoseSource" data-id="${esc(config.id)}">诊断</button>
+                  <button class="btn btn-secondary btn-sm" data-action="refreshTvboxConfig" data-id="${esc(config.id)}">刷新</button>
+                </div>
               </div>
             </div>
           `;
@@ -1466,23 +2204,30 @@
         <div class="tvbox-site-grid">
           ${allSites.length ? allSites.map(site => `
             <article class="tvbox-site-card ${site.enabled === false ? 'is-disabled' : ''}" title="${esc(site.supported ? '' : site.unsupportedReason || '')}">
-              <div class="tvbox-site-title">${esc(site.name)}</div>
+              <div class="tvbox-site-title">${esc(site.name)} ${tvboxHealthBadge(site.healthStatus)}</div>
               ${site.childName ? `<div class="tvbox-site-child" title="${esc(site.sourceUrl || '')}">来自：${esc(site.childName)}</div>` : ''}
               <div class="tvbox-site-url" title="${esc(site.api)}">${esc(site.api)}</div>
+              <div class="tvbox-site-meta">
+                <span>延迟 <b>${site.healthLatencyMs ? `${site.healthLatencyMs}ms` : '—'}</b></span>
+                <span>分类 <b>${site.categoryCount || site.categories.length || 0}</b></span>
+                <span>影片 <b>${site.movieCount || 0}</b></span>
+                <span>线路 <b>${site.playLineCount || 0}</b></span>
+                ${site.healthCheckedAt ? `<span>${esc(new Date(site.healthCheckedAt).toLocaleString())}</span>` : ''}
+              </div>
+              ${site.healthError ? `<div class="tvbox-site-error" title="${esc(site.healthError)}">${esc(site.healthError)}</div>` : ''}
               <div class="tvbox-badges">
-                <span class="tvbox-badge ${site.supported ? 'ok' : 'bad'}">${site.supported ? '可尝试' : site.format === 'xml' ? 'XML 需适配' : site.format === 'spider' ? 'Jar/Spider' : '不支持'}</span>
-                ${site.direct ? '<span class="tvbox-badge">标准接口</span>' : ''}
+                <span class="tvbox-badge ${site.supported ? 'ok' : 'bad'}">${site.supported ? (site.format === 'xml' ? 'XML 适配' : 'JSON 适配') : site.format === 'spider' ? 'Jar/Spider' : '不支持'}</span>
                 ${site.searchable ? '<span class="tvbox-badge">可搜索</span>' : ''}
-                ${site.status === 'error' ? '<span class="tvbox-badge bad">加载失败</span>' : ''}
-                ${site.status === 'ok' ? '<span class="tvbox-badge ok">已连接</span>' : ''}
+                ${site.filterable ? '<span class="tvbox-badge">可筛选</span>' : ''}
               </div>
               <div class="tvbox-site-actions">
                 ${site.supported ? `<button class="btn btn-primary btn-sm" data-action="enterTvboxSite" data-id="${esc(site.id)}">进入</button>` : '<button class="btn btn-secondary btn-sm" disabled>不可网页执行</button>'}
+                <button class="btn btn-secondary btn-sm" data-action="diagnoseTvboxSite" data-id="${esc(site.id)}">诊断</button>
                 <button class="btn btn-secondary btn-sm" data-action="toggleTvboxSite" data-id="${esc(site.id)}">${site.enabled === false ? '启用' : '停用'}</button>
               </div>
             </article>
           `).join('') : `
-            <div class="tvbox-empty" style="grid-column:1/-1"><strong>没有匹配的站点</strong><p>换个关键词或筛选条件。</p></div>
+            <div class="tvbox-empty" style="grid-column:1/-1"><strong>没有匹配的站点</strong><p>换个关键词或健康筛选条件。</p></div>
           `}
         </div>
       `;
@@ -1493,11 +2238,17 @@
       if (!site) return renderTvboxHome();
       const categories = site.categories || [];
       const items = state.tvboxItems;
+      const selectedFilters = state.tvboxFilterValues[site.id]?.[state.tvboxCategory] || {};
+      const filterGroups = !state.tvboxKeyword ? (site.filters?.[state.tvboxCategory] || []) : [];
+      const activeFilterCount = Object.values(selectedFilters).filter(Boolean).length;
       return `
         <div class="tvbox-browse-head">
           <button class="tvbox-back" data-action="tvboxBack" aria-label="返回站点列表">‹</button>
           <div class="tvbox-browse-title">${esc(site.name)}</div>
-          <button class="btn btn-secondary btn-sm" data-action="refreshTvboxSite" data-id="${esc(site.id)}">刷新</button>
+          <div class="tvbox-browse-actions">
+            <button class="btn btn-secondary btn-sm" data-action="diagnoseTvboxSite" data-id="${esc(site.id)}">诊断</button>
+            <button class="btn btn-secondary btn-sm" data-action="refreshTvboxSite" data-id="${esc(site.id)}">刷新</button>
+          </div>
         </div>
         <form class="tvbox-search" id="tvboxSearchForm">
           <span>⌕</span>
@@ -1510,17 +2261,37 @@
             <button class="chip ${state.tvboxCategory === category.id && !state.tvboxKeyword ? 'active' : ''}" data-action="tvboxCategory" data-category="${esc(category.id)}">${esc(category.name)}</button>
           `).join('')}
         </div>
+        ${filterGroups.length ? `
+          <details class="tvbox-filter-panel" ${activeFilterCount ? 'open' : ''}>
+            <summary>筛选条件${activeFilterCount ? ` · ${activeFilterCount}` : ''}</summary>
+            <div class="tvbox-filter-groups">
+              ${filterGroups.map(group => `
+                <label class="tvbox-filter-group">
+                  <span>${esc(group.name)}</span>
+                  <select data-action="tvboxFilterValue" data-site-id="${esc(site.id)}" data-category="${esc(state.tvboxCategory)}" data-key="${esc(group.key)}">
+                    <option value="">全部</option>
+                    ${group.options.map(option => `<option value="${esc(option.value)}" ${selectedFilters[group.key] === option.value ? 'selected' : ''}>${esc(option.name)}</option>`).join('')}
+                  </select>
+                </label>
+              `).join('')}
+            </div>
+            <button class="btn btn-secondary btn-sm" type="button" data-action="clearTvboxFilters" data-id="${esc(site.id)}">清除筛选</button>
+          </details>
+        ` : ''}
         ${state.tvboxLoading && !items.length ? skeletonGrid(6) : ''}
         ${state.tvboxError && !items.length ? `
           <div class="tvbox-empty">
             <strong>加载失败</strong>
             <p>${esc(state.tvboxError)}</p>
-            <button class="btn btn-primary" data-action="retryTvboxSite" data-id="${esc(site.id)}">重试</button>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
+              <button class="btn btn-primary" data-action="retryTvboxSite" data-id="${esc(site.id)}">重试</button>
+              <button class="btn btn-secondary" data-action="diagnoseTvboxSite" data-id="${esc(site.id)}">查看诊断</button>
+            </div>
           </div>
         ` : ''}
         ${items.length ? `<div class="grid">${items.map(movie => posterCard(movie)).join('')}</div>` : ''}
         ${state.tvboxLoading && items.length ? '<div class="tvbox-empty">正在加载更多…</div>' : ''}
-        ${!state.tvboxLoading && items.length && state.tvboxPage < (Number(state.tvboxPageCount) || 1) ? `
+        ${!state.tvboxLoading && items.length && state.tvboxHasMore ? `
           <button class="btn btn-secondary tvbox-load-more" data-action="loadTvboxMore">加载下一页</button>
         ` : ''}
       `;
@@ -1719,18 +2490,129 @@
       return `${raw}?url=${encodeURIComponent(url)}`;
     }
 
-    function fetchJSON(url, timeout = 12000) {
+    async function fetchText(url, timeout = 12000) {
       const requestUrl = proxyFetchUrl(url);
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeout);
-      return fetch(requestUrl, { signal: controller.signal, headers: { Accept: 'application/json,text/plain,*/*' }, cache: 'no-store' })
-        .then(async response => {
-          if (!response.ok) throw new Error(`HTTP ${response.status}`);
-          const text = await response.text();
-          try { return JSON.parse(stripJsonComments(text)); }
-          catch { throw new Error('接口返回的不是 JSON'); }
-        })
-        .finally(() => clearTimeout(timer));
+      const started = performance.now();
+      try {
+        const response = await fetch(requestUrl, {
+          signal: controller.signal,
+          headers: { Accept: 'application/json,application/xml,text/xml,text/plain,*/*' },
+          cache: 'no-store'
+        });
+        const text = await response.text();
+        const error = new Error(`HTTP ${response.status}`);
+        error.httpStatus = response.status;
+        error.responseText = text.slice(0, 1200);
+        error.requestUrl = requestUrl;
+        error.elapsedMs = Math.round(performance.now() - started);
+        if (!response.ok) throw error;
+        return { text, status: response.status, url: requestUrl, elapsedMs: error.elapsedMs };
+      } catch (error) {
+        error.requestUrl = error.requestUrl || requestUrl;
+        error.elapsedMs = error.elapsedMs || Math.round(performance.now() - started);
+        if (error.name === 'AbortError') error.message = `请求超时（${timeout}ms）`;
+        else if (error.message === 'Failed to fetch') error.message = '网络请求失败，可能是跨域限制、证书、域名或网络不可达';
+        throw error;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    async function fetchJSON(url, timeout = 12000) {
+      const result = await fetchText(url, timeout);
+      try {
+        return JSON.parse(stripJsonComments(result.text));
+      } catch (error) {
+        error.message = '接口返回的不是 JSON';
+        error.httpStatus = result.status;
+        error.responseText = result.text.slice(0, 1200);
+        error.requestUrl = result.url;
+        error.elapsedMs = result.elapsedMs;
+        throw error;
+      }
+    }
+
+    function xmlText(node, tag) {
+      const el = node?.getElementsByTagName?.(tag)?.[0];
+      return el?.textContent?.trim() || '';
+    }
+
+    function parseTvboxXml(text) {
+      const doc = new DOMParser().parseFromString(text, 'application/xml');
+      if (doc.getElementsByTagName('parsererror').length) throw new Error('XML 解析失败');
+      const classNodes = Array.from(new Set([
+        ...doc.querySelectorAll('class ty'),
+        ...doc.querySelectorAll('class[ty]')
+      ]));
+      const classList = classNodes.map(node => ({
+        type_id: node.getAttribute('id') || node.getAttribute('tid') || node.getAttribute('ty') || '',
+        type_name: node.getAttribute('name') || node.textContent.trim() || ''
+      })).filter(item => item.type_id && item.type_name);
+      const list = Array.from(doc.querySelectorAll('list video')).map(node => {
+        const vodPlayUrl = xmlText(node, 'vod_play_url')
+          || Array.from(node.querySelectorAll('dl dd')).map(dd => dd.textContent.trim()).filter(Boolean).join('$$$');
+        const vodPlayFrom = xmlText(node, 'vod_play_from')
+          || Array.from(node.querySelectorAll('dl dd')).map(() => '').join('$$$');
+        return {
+          vod_id: xmlText(node, 'vod_id'),
+          vod_name: xmlText(node, 'vod_name'),
+          vod_pic: xmlText(node, 'vod_pic'),
+          vod_type: xmlText(node, 'vod_type'),
+          vod_year: xmlText(node, 'vod_year'),
+          vod_score: xmlText(node, 'vod_score'),
+          vod_remarks: xmlText(node, 'vod_remarks'),
+          vod_actor: xmlText(node, 'vod_actor'),
+          vod_director: xmlText(node, 'vod_director'),
+          vod_content: xmlText(node, 'vod_content'),
+          vod_play_from: vodPlayFrom,
+          vod_play_url: vodPlayUrl
+        };
+      }).filter(item => item.vod_id || item.vod_name);
+      const page = Number(doc.querySelector('page')?.textContent || 1) || 1;
+      const pagecount = Number(doc.querySelector('pagecount')?.textContent || 0) || 0;
+      const total = Number(doc.querySelector('total')?.textContent || 0) || 0;
+      return { class: classList, list, page, pagecount, total };
+    }
+
+    async function fetchTvboxData(url, timeout = 12000) {
+      const result = await fetchText(url, timeout);
+      const trimmed = result.text.trim();
+      if (trimmed.startsWith('<')) {
+        const payload = parseTvboxXml(result.text);
+        return { payload, format: 'xml', ...result };
+      }
+      try {
+        const payload = JSON.parse(stripJsonComments(result.text));
+        return { payload, format: 'json', ...result };
+      } catch (error) {
+        error.message = '接口返回的不是 JSON 或 XML';
+        error.httpStatus = result.status;
+        error.responseText = result.text.slice(0, 1200);
+        error.requestUrl = result.url;
+        error.elapsedMs = result.elapsedMs;
+        throw error;
+      }
+    }
+
+    function parseTvboxFilters(raw) {
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+      return Object.fromEntries(Object.entries(raw).map(([catId, groupsRaw]) => {
+        const groups = Array.isArray(groupsRaw) ? groupsRaw : (groupsRaw?.filter || groupsRaw?.filters || []);
+        const options = Array.isArray(groups) ? groups.map(group => {
+          const values = Array.isArray(group.value) ? group.value : (Array.isArray(group.options) ? group.options : []);
+          return {
+            key: String(group.key || group.name || ''),
+            name: String(group.name || group.key || '筛选'),
+            options: values.map(item => ({
+              name: String(item?.n ?? item?.name ?? item?.v ?? item?.value ?? '').trim(),
+              value: String(item?.v ?? item?.value ?? item?.n ?? '').trim()
+            })).filter(item => item.name && item.value)
+          };
+        }).filter(group => group.key && group.options.length) : [];
+        return [String(catId), options];
+      }).filter(([, groups]) => groups.length));
     }
 
     function tvboxChildCandidates(url) {
@@ -1805,6 +2687,7 @@
       if (!enabled.length) {
         state.loadingSources = false;
         renderHome();
+        maybeAutoTvboxHealth();
         return;
       }
       state.loadingSources = true;
@@ -1831,6 +2714,7 @@
       }
       renderHome();
       renderSourceSheet();
+      maybeAutoTvboxHealth();
     }
 
     async function loadMoreSources() {
@@ -1965,6 +2849,7 @@
           <div class="poster poster-fallback" data-initial="${initial}">
             ${cover ? `<img loading="lazy" decoding="async" src="${cover}" alt="${esc(title)}海报" referrerpolicy="no-referrer" />` : ''}
             ${badge ? `<span class="poster-badge">${badge}</span>` : ''}
+            ${movie.tvboxSiteName ? `<span class="source-badge">${esc(movie.tvboxSiteName)}</span>` : ''}
           </div>
           <div class="poster-title">${titleHtml}</div>
           <div class="poster-sub">${esc([movie.type, movie.year].filter(Boolean).join(' · '))}</div>
@@ -2080,28 +2965,48 @@
           <button class="btn btn-primary btn-sm" type="button" data-action="openSourceModal">添加</button>
         </div>`;
 
+      const tvboxHealthy = tvboxSupported
+        .filter(site => ['playable', 'list_ok', 'list_only'].includes(site.healthStatus))
+        .sort((a, b) => (a.healthLatencyMs || 99999) - (b.healthLatencyMs || 99999));
       const tvboxPanel = state.tvboxSites.length ? `
         <div class="card">
           <div class="section-head" style="margin:0 0 8px">
             <h2 class="section-title" style="font-size:18px">TVBox 站点库</h2>
             <button class="section-more" type="button" data-action="openTvbox">管理 / 全部 ›</button>
           </div>
-          <p class="safe-note" style="margin:0 0 10px">已解析 ${state.tvboxSites.length} 个站点，其中 ${tvboxSupported.length} 个可尝试网页适配。TVBox 配置本身不包含影片列表，需要进入站点后才会加载分类和影片。</p>
+          <p class="safe-note" style="margin:0 0 10px">已解析 ${state.tvboxSites.length} 个站点，其中 ${tvboxSupported.length} 个可尝试网页适配，${tvboxHealthy.length} 个已有列表或播放结果。TVBox 配置本身不包含影片列表，需要进入站点或运行批量预检。</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+            <button class="btn btn-primary btn-sm" type="button" data-action="runTvboxHealth">批量预检</button>
+            <button class="btn btn-secondary btn-sm" type="button" data-action="aggregateTvboxHome">聚合健康源</button>
+            <button class="btn btn-secondary btn-sm" type="button" data-action="exportTvboxHealth">导出诊断</button>
+          </div>
+          ${state.tvboxAggregateStatus ? `
+            <div class="tvbox-aggregate-status">
+              ${state.tvboxAggregateStatus.running ? '<span class="spinner"></span>' : ''}
+              <span>${state.tvboxAggregateStatus.running ? '正在聚合健康源' : '聚合完成'}</span>
+              <span>${state.tvboxAggregateStatus.done}/${state.tvboxAggregateStatus.total} · 成功 ${state.tvboxAggregateStatus.success} · 失败 ${state.tvboxAggregateStatus.failed}</span>
+              <button class="mini-btn" type="button" data-action="aggregateTvboxHome">重新聚合</button>
+            </div>` : ''}
           ${tvboxActive ? `<button class="btn btn-primary btn-sm" type="button" data-action="enterTvboxSite" data-id="${esc(tvboxActive.id)}">继续浏览：${esc(tvboxActive.name)}</button>` : ''}
-          ${tvboxSupported.slice(0, 3).map(site => `
+          ${(tvboxHealthy.length ? tvboxHealthy : tvboxSupported).slice(0, 3).map(site => `
             <div class="source-row" role="button" tabindex="0" data-action="enterTvboxSite" data-id="${esc(site.id)}">
               <div class="source-icon">${esc((site.name || '站').slice(0, 1))}</div>
               <div class="source-main">
-                <div class="source-name">${esc(site.name)}</div>
-                <div class="source-meta" title="${esc(site.lastError || site.api || '')}"><span class="status-dot status-${site.status === 'ok' ? 'ok' : site.status === 'error' ? 'error' : 'unknown'}"></span>${esc(site.status === 'ok' ? '已连接' : site.status === 'error' ? '加载失败' : '待进入')}</div>
+                <div class="source-name">${esc(site.name)} ${tvboxHealthBadge(site.healthStatus)}</div>
+                <div class="source-meta" title="${esc(site.healthError || site.lastError || site.api || '')}">${esc(site.healthLatencyMs ? `${site.healthLatencyMs}ms · ` : '')}${esc(site.movieCount || 0)} 条影片${site.playLineCount ? ` · ${site.playLineCount} 条线路` : ''}${site.healthError ? ` · ${esc(site.healthError)}` : ''}</div>
               </div>
               <span class="section-more">进入 ›</span>
             </div>`).join('')}
         </div>` : '';
+      const aggregateMovies = state.tvboxAggregateIds.map(id => getMovie(id)).filter(Boolean);
+      const aggregatePanel = aggregateMovies.length ? `
+        <div class="section-head"><h2 class="section-title">健康源聚合推荐</h2><button class="section-more" type="button" data-action="aggregateTvboxHome">刷新聚合</button></div>
+        <div class="grid">${aggregateMovies.slice(0, 12).map(m => posterCard(m)).join('')}</div>` : '';
 
       page.innerHTML = `
         ${sourceStatus}
         ${tvboxPanel}
+        ${aggregatePanel}
         <div class="section-head"><h2 class="section-title">推荐内容</h2><button class="section-more" type="button" data-action="category" data-category="电影">更多 ›</button></div>
         ${recommended.length ? `<div class="grid">${recommended.map(m => posterCard(m)).join('')}</div>` : emptyState('暂无推荐', '添加合法 JSON 数据源或导入本地文件后，这里会显示海报、评分和分类。', 'importFile')}
         ${historyItems.length ? `
@@ -2151,12 +3056,24 @@
         `;
         return;
       }
-      const list = filterMovies(q);
+      const aggregateItems = Array.isArray(state.tvboxSearchResults) ? state.tvboxSearchResults : [];
+      const aggregateIds = new Set(aggregateItems.map(item => String(item.id)));
+      const localList = filterMovies(q).filter(item => !aggregateIds.has(String(item.id)));
+      const list = [...aggregateItems, ...localList];
       const visible = list.slice(0, RENDER_LIMIT);
       const moreNote = list.length > RENDER_LIMIT ? `<p class="safe-note">当前显示前 ${RENDER_LIMIT} 条，请输入更精确的关键词缩小范围。</p>` : '';
+      const statusEntries = Object.entries(state.tvboxSearchStatus || {});
+      const successSites = statusEntries.filter(([, item]) => item.status === 'ok').length;
+      const failedSites = statusEntries.filter(([, item]) => item.status === 'error').length;
+      const aggregateNote = state.tvboxSearchRunning
+        ? `<div class="tvbox-aggregate-status"><span class="spinner"></span>正在聚合 TVBox 站点搜索…</div>`
+        : statusEntries.length
+          ? `<div class="tvbox-aggregate-status">TVBox 聚合：${successSites} 个站点成功${failedSites ? `，${failedSites} 个失败` : ''}${aggregateItems.length ? `，已返回 ${aggregateItems.length} 条` : ''}。<button type="button" class="mini-btn" data-action="aggregateTvboxSearch" data-keyword="${esc(q)}">重新搜索</button></div>`
+          : '';
       page.innerHTML = `
         <div class="section-head"><h2 class="section-title">“${esc(q)}” 的结果</h2><span class="section-more">${list.length} 条</span></div>
-        ${visible.length ? `<div class="grid">${visible.map(m => posterCard({ ...m, titleHtml: highlight(m.title, q) })).join('')}</div>${moreNote}` : emptyState('没有找到匹配内容', '可以尝试更换关键词，或检查数据源是否成功加载。')}
+        ${aggregateNote}
+        ${visible.length ? `<div class="grid">${visible.map(m => posterCard({ ...m, titleHtml: highlight(m.title, q) })).join('')}</div>${moreNote}` : emptyState('没有找到匹配内容', '可以尝试更换关键词，或等待 TVBox 聚合搜索完成。')}
       `;
     }
 
@@ -2245,6 +3162,9 @@
             <div class="setting-desc">只用于你自己部署、已获授权的 JSON 代理。支持 <code>{url}</code> 占位符；留空表示直连。</div>
             <input id="proxyPrefixInput" type="text" inputmode="url" spellcheck="false" placeholder="https://你的代理域名/?url=" value="${esc(settings.proxyPrefix)}" style="width:100%;margin-top:8px" />
           </div>
+          <div class="setting-row"><div><div class="setting-label">自动批量预检 TVBox</div><div class="setting-desc">配置加载后并发探测列表、详情和线路，失败源会按原因分类</div></div><label class="switch"><input type="checkbox" data-setting="tvboxAutoHealth" ${settings.tvboxAutoHealth ? 'checked' : ''}><span></span></label></div>
+          <div class="setting-row"><div><div class="setting-label">搜索时聚合 TVBox</div><div class="setting-desc">全局搜索会并发查询已启用的健康源，避免逐个站点手动搜索</div></div><label class="switch"><input type="checkbox" data-setting="tvboxAutoSearch" ${settings.tvboxAutoSearch ? 'checked' : ''}><span></span></label></div>
+          <div class="setting-row"><div><div class="setting-label">首页自动聚合健康源</div><div class="setting-desc">仅取少量健康站点首页内容，不批量抓取全库</div></div><label class="switch"><input type="checkbox" data-setting="tvboxAutoAggregate" ${settings.tvboxAutoAggregate ? 'checked' : ''}><span></span></label></div>
         </div>
         <div class="card" style="margin-top:12px">
           <div class="section-head" style="margin:0 0 10px"><h2 class="section-title" style="font-size:18px">数据与存储</h2></div>
@@ -2713,6 +3633,14 @@
               state.tvboxIndexes = Array.isArray(data.tvbox.indexes) ? data.tvbox.indexes : [];
               state.tvboxLocalFiles = data.tvbox.localFiles && typeof data.tvbox.localFiles === 'object' ? data.tvbox.localFiles : {};
               state.tvboxActiveSiteId = data.tvbox.activeSiteId || '';
+              state.tvboxFilterValues = data.tvbox.filterValues && typeof data.tvbox.filterValues === 'object' ? data.tvbox.filterValues : {};
+              state.tvboxHealthProgress = {
+                ...state.tvboxHealthProgress,
+                ...(data.tvbox.healthSummary && typeof data.tvbox.healthSummary === 'object' ? data.tvbox.healthSummary : {})
+              };
+              state.tvboxSites.forEach(site => {
+                site.filters = site.filters && typeof site.filters === 'object' ? site.filters : {};
+              });
               persistTvbox();
             }
             if (Array.isArray(data.live)) state.live = sanitizeLive(mergeLive(state.live, data.live));
@@ -2934,7 +3862,7 @@
           history: state.history,
           progress: state.progress,
           sources: state.sources,
-          tvbox: { sites: state.tvboxSites, indexes: state.tvboxIndexes, localFiles: state.tvboxLocalFiles, activeSiteId: state.tvboxActiveSiteId },
+          tvbox: { sites: state.tvboxSites, indexes: state.tvboxIndexes, localFiles: state.tvboxLocalFiles, activeSiteId: state.tvboxActiveSiteId, healthSummary: state.tvboxHealthProgress, filterValues: state.tvboxFilterValues },
           live: state.live,
           settings: state.settings,
           searchHistory: state.searchHistory,
@@ -3065,7 +3993,10 @@
         event.preventDefault();
         const q = $('#globalSearch').value.trim();
         state.keyword = q;
-        if (q) pushSearchHistory(q);
+        if (q) {
+          pushSearchHistory(q);
+          scheduleTvboxSearch(q);
+        }
         navigate('#/search');
       });
       $('#globalSearch').addEventListener('input', debounce(event => {
@@ -3073,10 +4004,13 @@
         $('#clearSearch').classList.toggle('show', Boolean(state.keyword));
         if (state.keyword && parseHash().page !== 'search') navigate('#/search');
         else if (parseHash().page === 'search') renderSearch();
+        if (state.keyword) scheduleTvboxSearch(state.keyword);
+        else cancelTvboxSearch();
       }, 220));
       $('#clearSearch').addEventListener('click', () => {
         $('#globalSearch').value = '';
         state.keyword = '';
+        cancelTvboxSearch();
         $('#clearSearch').classList.remove('show');
         renderSearch();
         $('#globalSearch').focus();
@@ -3117,6 +4051,27 @@
           state.tvboxKeyword = $('#tvboxSearchInput').value.trim();
           state.tvboxCategory = '';
           state.tvboxPage = 1;
+          state.tvboxHasMore = false;
+          state.tvboxItems = [];
+          loadTvboxBrowse(false);
+        }
+      });
+      document.addEventListener('change', event => {
+        if (event.target.id === 'tvboxHealthSort') {
+          state.tvboxHealthSort = event.target.value;
+          renderTvbox();
+          return;
+        }
+        const filterSelect = event.target.closest('[data-action="tvboxFilterValue"]');
+        if (filterSelect) {
+          const siteId = filterSelect.dataset.siteId;
+          const category = filterSelect.dataset.category;
+          const key = filterSelect.dataset.key;
+          if (!state.tvboxFilterValues[siteId]) state.tvboxFilterValues[siteId] = {};
+          if (!state.tvboxFilterValues[siteId][category]) state.tvboxFilterValues[siteId][category] = {};
+          state.tvboxFilterValues[siteId][category][key] = filterSelect.value;
+          state.tvboxPage = 1;
+          state.tvboxHasMore = false;
           state.tvboxItems = [];
           loadTvboxBrowse(false);
         }
@@ -3157,6 +4112,37 @@
             state.tvboxFilter = actionEl.dataset.filter || 'all';
             renderTvbox();
             break;
+          case 'tvboxHealthFilter':
+            state.tvboxHealthFilter = actionEl.dataset.filter || 'all';
+            renderTvbox();
+            break;
+          case 'runTvboxHealth':
+            runTvboxHealthCheck({ limit: 0, deep: true });
+            break;
+          case 'stopTvboxHealth':
+            state.tvboxHealthCancel = true;
+            toast('正在停止预检…', 'success');
+            break;
+          case 'aggregateTvboxHome':
+            aggregateTvboxHome(3);
+            break;
+          case 'aggregateTvboxSearch':
+            aggregateTvboxSearch(actionEl.dataset.keyword || state.keyword);
+            break;
+          case 'exportTvboxHealth':
+            exportTvboxHealth();
+            break;
+          case 'diagnoseTvboxSite':
+            diagnoseTvboxSite(id);
+            break;
+          case 'clearTvboxFilters': {
+            const siteId = id;
+            if (state.tvboxFilterValues[siteId]) state.tvboxFilterValues[siteId][state.tvboxCategory] = {};
+            state.tvboxPage = 1;
+            state.tvboxItems = [];
+            loadTvboxBrowse(false);
+            break;
+          }
           case 'enterTvboxSite':
             enterTvboxSite(id);
             break;
@@ -3171,6 +4157,10 @@
             state.tvboxKeyword = '';
             state.tvboxPage = 1;
             state.tvboxItems = [];
+            if (!state.tvboxFilterValues[state.tvboxActiveSiteId]) state.tvboxFilterValues[state.tvboxActiveSiteId] = {};
+            if (!state.tvboxFilterValues[state.tvboxActiveSiteId][state.tvboxCategory]) {
+              state.tvboxFilterValues[state.tvboxActiveSiteId][state.tvboxCategory] = {};
+            }
             loadTvboxBrowse(false);
             break;
           case 'loadTvboxMore':
@@ -3322,6 +4312,7 @@
             state.keyword = actionEl.dataset.keyword;
             $('#globalSearch').value = state.keyword;
             pushSearchHistory(state.keyword);
+            scheduleTvboxSearch(state.keyword);
             navigate('#/search');
             break;
           case 'openSourceSheet':
@@ -3386,12 +4377,19 @@
           case 'diagnoseSource': {
             const source = state.sources.find(s => s.id === id);
             if (!source) break;
-            $('#diagnoseText').textContent = buildSourceDiagnostic(source);
+            state.diagnosticContext = { type: 'source', id: source.id };
+            state.diagnosticText = buildSourceDiagnostic(source);
+            $('#diagnoseTitle').textContent = `${source.name} · 数据源诊断`;
+            $('#diagnoseText').textContent = state.diagnosticText;
             $('#copyDiagnostic').dataset.id = source.id;
             openModal('diagnoseModal');
             break;
           }
           case 'copyDiagnostic': {
+            if (state.diagnosticText) {
+              copyText(state.diagnosticText);
+              break;
+            }
             const source = state.sources.find(s => s.id === $('#copyDiagnostic').dataset.id);
             if (source) copyText(buildSourceDiagnostic(source));
             break;
@@ -3469,6 +4467,7 @@
         if (setting) {
           state.settings[setting] = event.target.checked;
           Store.write(STORAGE_KEYS.settings, state.settings);
+          if (setting === 'tvboxAutoAggregate' && event.target.checked) maybeAutoTvboxHealth();
           if (setting === 'rememberProgress' && !event.target.checked) {
             state.progress = {};
             Store.write(STORAGE_KEYS.progress, state.progress);
